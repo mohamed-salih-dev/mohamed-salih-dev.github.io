@@ -10,6 +10,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css">
+<link rel="stylesheet" href="assets/projects.css">
 </head>
 <body>
 <div class="bar" id="bar" aria-hidden="true"></div>
@@ -175,7 +176,8 @@
         </div>
         <p class="sec-sub"><span class="ar">مشاريع اشتغلت عليها</span><span class="en">Projects I've built</span></p>
       </div>
-      <div class="empty reveal">
+      <div class="projects" id="projects"></div>
+      <div class="empty reveal" id="work-empty" hidden>
         <span class="tag"><span class="ar">قيد الإضافة</span><span class="en">Coming soon</span></span>
         <p><span class="ar">المشاريع هتتعرض هنا كفيديوهات: صورة من الشغل، اسم المشروع، سطر واحد عنه، والفيديو يفتح بالدوس عليه.</span>
            <span class="en">Projects will appear here as videos: a frame from the work, the project name, one line about it, and the video opens on click.</span></p>
@@ -284,7 +286,7 @@
 <footer class="footer">
   <div class="shell footer-in">
     <span class="footer-name"><span class="ar">محمد صالح محمد عبدالرحمن</span><span class="en">Mohamed Salih Mohamed Abdelrahman</span></span>
-    <span>© 2026 · <span class="ar">مبني بـ</span> <span class="ltr" dir="ltr">HTML · CSS · JavaScript</span></span>
+    <span>© 2026 · <span class="ar">مبني بـ</span> <span class="ltr" dir="ltr">HTML · CSS · JavaScript</span> · <a href="admin.html" rel="nofollow"><span class="ar">إدارة الأعمال</span><span class="en">Manage work</span></a></span>
   </div>
 </footer>
 
@@ -501,5 +503,7 @@
   }
 })();
 </script>
+<script src="assets/supabase-config.js"></script>
+<script src="assets/projects.js"></script>
 </body>
 </html>
