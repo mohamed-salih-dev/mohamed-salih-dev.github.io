@@ -346,8 +346,9 @@
         return res.data;
       });
     }).then(function () {
-      show(formMsg, 'ok', state.id ? 'اتعدّل. الموقع هيتحدّث في ثانية.' : 'اتضاف. افتح الموقع هتلاقيه في قسم الأعمال.');
+      var wasEdit = !!state.id;
       resetForm();
+      show(formMsg, 'ok', wasEdit ? 'اتعدّل. الموقع هيتحدّث في ثانية.' : 'اتضاف. افتح الموقع هتلاقيه في قسم الأعمال.');
       loadList();
     }).catch(function (err) {
       show(formMsg, 'err', 'مشكلة في الحفظ: ' + (err && (err.message || err.error_description) ? (err.message || err.error_description) : 'حاول تاني'));
