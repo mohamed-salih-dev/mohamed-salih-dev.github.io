@@ -128,6 +128,30 @@
     }
   }
 
+  /* Snapshot written by scripts/snapshot.mjs and committed with the site. It is
+     the last resort before the placeholder: it only renders when the live
+     database cannot be reached and this browser has no copy of its own. */
+  function snapshotRows() {
+    return fetch(new URL('assets/projects-snapshot.json', document.baseURI).href)
+      .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then(function (data) {
+        var rows = Array.isArray(data) ? data : (data && Array.isArray(data.projects) ? data.projects : null);
+        if (!rows || !rows.length) throw new Error('Snapshot has no projects');
+        return rows;
+      });
+  }
+
+  function fallback() {
+    var cached = cachedRows();
+    // A cached list with rows in it is what this browser last saw live. An empty
+    // cached list means it loaded the page while the section was still empty, so
+    // it falls through to the snapshot instead of pinning an empty section.
+    if (cached && cached.length) { render(cached); return; }
+    snapshotRows()
+      .then(function (rows) { render(rows); })
+      .catch(function () { render(null); });
+  }
+
   var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   var timeout = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
 
@@ -144,6 +168,6 @@
     })
     .catch(function () {
       if (timeout) clearTimeout(timeout);
-      render(cachedRows());
+      fallback();
     });
 })();
