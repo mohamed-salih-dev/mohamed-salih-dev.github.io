@@ -105,15 +105,45 @@
     return el;
   }
 
+  var cacheKey = 'portfolio_projects_v1';
+
+  function render(rows) {
+    grid.innerHTML = '';
+    if (!rows || !rows.length) {
+      if (empty) empty.hidden = false;
+      return;
+    }
+    if (empty) empty.hidden = true;
+    rows.forEach(function (p) { grid.appendChild(card(p)); });
+  }
+
+  function cachedRows() {
+    try {
+      var saved = localStorage.getItem(cacheKey);
+      if (saved === null) return null;
+      var rows = JSON.parse(saved);
+      return Array.isArray(rows) ? rows : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timeout = controller ? setTimeout(function () { controller.abort(); }, 12000) : null;
+
   fetch(cfg.url + '/rest/v1/projects?select=*&published=eq.true&order=sort_order.asc,created_at.desc', {
-    headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey }
+    headers: { apikey: cfg.anonKey, Authorization: 'Bearer ' + cfg.anonKey },
+    signal: controller ? controller.signal : undefined
   })
     .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
     .then(function (rows) {
-      rows = rows || [];
-      if (!rows.length) { if (empty) empty.hidden = false; return; }
-      if (empty) empty.hidden = true;
-      rows.forEach(function (p) { grid.appendChild(card(p)); });
+      if (!Array.isArray(rows)) throw new Error('Invalid projects response');
+      if (timeout) clearTimeout(timeout);
+      try { localStorage.setItem(cacheKey, JSON.stringify(rows)); } catch (_) {}
+      render(rows);
     })
-    .catch(function () { if (empty) empty.hidden = false; });
+    .catch(function () {
+      if (timeout) clearTimeout(timeout);
+      render(cachedRows());
+    });
 })();
