@@ -159,6 +159,7 @@
       var box = document.createElement('div');
       box.className = 'group';
       box.innerHTML = '<h3>' + esc(group.title) + '</h3>';
+      host.appendChild(box);
 
       group.items.forEach(function (item) {
         var row = state.content[item.key] || { value_ar: '', value_en: '' };
@@ -168,27 +169,32 @@
         var tag = item.multi ? 'textarea' : 'input';
         var dirAttr = item.dir ? ' dir="' + item.dir + '"' : '';
 
+        /* keys contain dots, so the inputs are looked up by id, not by a
+           CSS selector: '#c_hero.pill' would mean something else entirely */
         if (item.one) {
           wrap.innerHTML = '<label>' + esc(item.label) + hint + '</label>' +
             '<' + tag + ' id="c_' + item.key + '"' + dirAttr + '></' + tag + '>';
-          var el = wrap.querySelector('#' + 'c_' + item.key);
-          el.value = row.value_ar || row.value_en || '';
-          FIELD_INPUTS.push({ item: item, ar: el, en: null });
         } else {
           wrap.innerHTML = '<label>' + esc(item.label) + hint + '</label>' +
             '<div class="pair">' +
             '<div><span class="hint">عربي</span><' + tag + ' id="c_' + item.key + '_ar"></' + tag + '></div>' +
             '<div><span class="hint">English</span><' + tag + ' id="c_' + item.key + '_en" dir="ltr"></' + tag + '></div>' +
             '</div>';
-          var arEl = wrap.querySelector('#' + 'c_' + item.key + '_ar');
-          var enEl = wrap.querySelector('#' + 'c_' + item.key + '_en');
+        }
+        box.appendChild(wrap);
+
+        if (item.one) {
+          var el = document.getElementById('c_' + item.key);
+          el.value = row.value_ar || row.value_en || '';
+          FIELD_INPUTS.push({ item: item, ar: el, en: null });
+        } else {
+          var arEl = document.getElementById('c_' + item.key + '_ar');
+          var enEl = document.getElementById('c_' + item.key + '_en');
           arEl.value = row.value_ar || '';
           enEl.value = row.value_en || '';
           FIELD_INPUTS.push({ item: item, ar: arEl, en: enEl });
         }
-        box.appendChild(wrap);
       });
-      host.appendChild(box);
     });
   }
 
