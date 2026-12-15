@@ -118,6 +118,7 @@
       <button class="tab" type="button" data-tab="content">نصوص الموقع</button>
       <button class="tab" type="button" data-tab="skills">المهارات</button>
       <button class="tab" type="button" data-tab="certs">الشهادات</button>
+      <button class="tab" type="button" data-tab="items">عناصر إضافية</button>
       <button class="tab" type="button" data-tab="account">الحساب</button>
     </nav>
 
@@ -327,6 +328,15 @@
         </table>
       </div>
     </div>
+    <!-- ============ extra items ============ -->
+    <div class="panel" id="panel-items" hidden>
+      <div class="card">
+        <h2>عناصر إضافية</h2>
+        <p class="muted">حاجات تتضاف وتتحذف وتترتّب: فقرات النبذة، النقاط تحت أزرار أول الشاشة، وعناصر البطاقة الجانبية. كل عنصر عربي وإنجليزي.</p>
+        <div class="msg" id="itemsMsg"></div>
+        <div id="itemsHost"></div>
+      </div>
+    </div>
     <!-- ============ account ============ -->
     <div class="panel" id="panel-account" hidden>
       <div class="card">
@@ -353,6 +363,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../assets/supabase-config.js"></script>
-<script src="../assets/admin.js?v=2"></script>
+<script src="../assets/admin.js?v=3"></script>
 </body>
 </html>

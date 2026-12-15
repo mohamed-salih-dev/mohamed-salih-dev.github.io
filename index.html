@@ -286,7 +286,7 @@
 <footer class="footer">
   <div class="shell footer-in">
     <span class="footer-name"><span class="ar" data-c="footer.name">محمد صالح محمد عبدالرحمن</span><span class="en" data-c="footer.name">Mohamed Salih Mohamed Abdelrahman</span></span>
-    <span>© 2026 · <span class="ar">مبني بـ</span> <span class="ltr" dir="ltr">HTML · CSS · JavaScript</span> · <a href="/admin" rel="nofollow"><span class="ar">إدارة الأعمال</span><span class="en">Manage work</span></a></span>
+    <span>© 2026</span>
   </div>
 </footer>
 
@@ -332,6 +332,20 @@
   doc.getElementById('lang').addEventListener('click', function(){
     setLang(lang() === 'ar' ? 'en' : 'ar');
   });
+
+  /* ---------------- hidden admin door ----------------
+     Double-click, or two quick taps, on the name in the header opens the admin.
+     Nothing in the page links to it. The login there is the real protection. */
+  var brand = doc.querySelector('.brand');
+  if (brand){
+    brand.addEventListener('dblclick', function(e){ e.preventDefault(); location.href = '/admin/'; });
+    var lastTap = 0;
+    brand.addEventListener('touchend', function(e){
+      var now = Date.now();
+      if (now - lastTap < 500 && now - lastTap > 40){ e.preventDefault(); location.href = '/admin/'; }
+      lastTap = now;
+    }, { passive:false });
+  }
 
   /* ---------------- typewriter ----------------
      Text is right-anchored in RTL, so it grows leftward and the caret sits at
@@ -505,6 +519,6 @@
 </script>
 <script src="assets/supabase-config.js"></script>
 <script src="assets/projects.js"></script>
-<script src="assets/site-content.js?v=1"></script>
+<script src="assets/site-content.js?v=3"></script>
 </body>
 </html>

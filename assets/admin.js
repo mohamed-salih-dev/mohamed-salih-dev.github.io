@@ -26,7 +26,9 @@
     certs: [],
     content: {},
     skillId: null,
-    certId: null
+    certId: null,
+    items: [],
+    itemEdit: {}
   };
 
   function show(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
@@ -102,8 +104,6 @@
       { key: 'hero.name2', label: 'الاسم — السطر التاني' },
       { key: 'hero.role', label: 'المسمى الوظيفي', hint: 'سطر لكل صيغة — بيتكتبوا واحدة ورا التانية فوق', multi: true },
       { key: 'hero.lede', label: 'السطر التعريفي تحت الاسم', multi: true },
-      { key: 'hero.meta1', label: 'نقطة تحت الأزرار — الأولى' },
-      { key: 'hero.meta2', label: 'نقطة تحت الأزرار — التانية' },
       { key: 'btn_email', label: 'نص زر الإيميل' },
       { key: 'btn_whatsapp', label: 'نص زر واتساب' }
     ]},
@@ -116,14 +116,6 @@
       { key: 'about.stat2_l', label: 'وصف الرقم — التاني' },
       { key: 'about.stat3_n', label: 'الرقم الكبير — التالت', one: true },
       { key: 'about.stat3_l', label: 'وصف الرقم — التالت' },
-      { key: 'about.p1', label: 'الفقرة الأولى', multi: true },
-      { key: 'about.p2', label: 'الفقرة التانية', multi: true },
-      { key: 'about.fact1_t', label: 'بطاقة جانبية: عنوان التخصص' },
-      { key: 'about.fact1_d', label: 'بطاقة جانبية: التخصص' },
-      { key: 'about.fact2_t', label: 'بطاقة جانبية: عنوان التقنيات' },
-      { key: 'about.stack', label: 'التقنيات', hint: 'سطر لكل مجموعة', one: true, multi: true },
-      { key: 'about.fact3_t', label: 'بطاقة جانبية: عنوان الشهادات' },
-      { key: 'about.fact3_d', label: 'بطاقة جانبية: الشهادات' },
       { key: 'about.fact4_t', label: 'بطاقة جانبية: عنوان التواصل' }
     ]},
     { title: 'عناوين الأقسام', items: [
@@ -691,6 +683,191 @@
     });
   }
 
+  /* ================= added items =================
+     One row per item in site_items. kind decides where it lands on the page:
+     about_para = a paragraph in the about section, hero_meta = a point under
+     the hero buttons, side_fact = a row in the side card. */
+  var ITEM_KINDS = [
+    { kind: 'about_para', title: 'فقرات النبذة', help: 'كل فقرة بتظهر تحت بعض في قسم النبذة، فوق البطاقة الجانبية.', hasTitle: false, add: 'إضافة فقرة' },
+    { kind: 'hero_meta', title: 'نقاط تحت أزرار أول الشاشة', help: 'السطر اللي فيه «6 شهادات» و«تعلّم من 2020».', hasTitle: false, add: 'إضافة نقطة' },
+    { kind: 'side_fact', title: 'عناصر البطاقة الجانبية', help: 'عنوان وقيمة، زي «التخصص — مواقع وتطبيقات ويب».', hasTitle: true, add: 'إضافة عنصر' }
+  ];
+
+  function buildItemSections() {
+    var host = $('itemsHost');
+    if (!host) return;
+    host.innerHTML = '';
+    ITEM_KINDS.forEach(function (k) {
+      var sec = document.createElement('div');
+      sec.className = 'group';
+      var titleFields = k.hasTitle
+        ? '<div class="grid">' +
+            '<div class="field"><label for="f_' + k.kind + '_t_ar">العنوان بالعربي</label><input id="f_' + k.kind + '_t_ar" type="text" maxlength="60"></div>' +
+            '<div class="field"><label for="f_' + k.kind + '_t_en">العنوان بالإنجليزي</label><input id="f_' + k.kind + '_t_en" type="text" dir="ltr" maxlength="60"></div>' +
+          '</div>'
+        : '';
+      sec.innerHTML =
+        '<h3>' + esc(k.title) + '</h3>' +
+        '<p class="hint" style="margin-block-end:.8rem">' + esc(k.help) + '</p>' +
+        '<form id="form_' + k.kind + '">' + titleFields +
+          '<div class="grid">' +
+            '<div class="field"><label for="f_' + k.kind + '_ar">' + (k.hasTitle ? 'القيمة بالعربي' : 'بالعربي') + '</label><textarea id="f_' + k.kind + '_ar" maxlength="600"></textarea></div>' +
+            '<div class="field"><label for="f_' + k.kind + '_en">' + (k.hasTitle ? 'القيمة بالإنجليزي' : 'بالإنجليزي') + '</label><textarea id="f_' + k.kind + '_en" dir="ltr" maxlength="600"></textarea></div>' +
+          '</div>' +
+          '<div class="row"><button type="submit" id="b_' + k.kind + '">' + esc(k.add) + '</button>' +
+          '<button class="ghost" type="button" id="r_' + k.kind + '" hidden>إلغاء التعديل</button></div>' +
+          '<div class="msg" id="m_' + k.kind + '"></div>' +
+        '</form>' +
+        '<p class="muted" id="mu_' + k.kind + '" style="margin-block-start:1rem">لسه مفيش حاجة هنا.</p>' +
+        '<table id="t_' + k.kind + '" hidden>' +
+          '<thead><tr><th>#</th><th>المحتوى</th><th>الترتيب</th><th></th></tr></thead>' +
+          '<tbody id="tb_' + k.kind + '"></tbody>' +
+        '</table>';
+      host.appendChild(sec);
+
+      $('form_' + k.kind).addEventListener('submit', function (e) {
+        e.preventDefault();
+        saveItem(k);
+      });
+      $('r_' + k.kind).addEventListener('click', function () { resetItemForm(k); });
+    });
+  }
+
+  function resetItemForm(k) {
+    state.itemEdit[k.kind] = null;
+    $('form_' + k.kind).reset();
+    $('b_' + k.kind).textContent = k.add;
+    $('r_' + k.kind).hidden = true;
+    clear($('m_' + k.kind));
+  }
+
+  function saveItem(k) {
+    var msg = $('m_' + k.kind);
+    clear(msg);
+    var bodyAr = $('f_' + k.kind + '_ar').value.trim();
+    var bodyEn = $('f_' + k.kind + '_en').value.trim();
+    var row = { kind: k.kind, body_ar: bodyAr || null, body_en: bodyEn || null };
+    if (k.hasTitle) {
+      row.title_ar = $('f_' + k.kind + '_t_ar').value.trim() || null;
+      row.title_en = $('f_' + k.kind + '_t_en').value.trim() || null;
+      if (!row.title_ar && !row.title_en) { show(msg, 'err', 'اكتب عنوان العنصر.'); return; }
+    }
+    if (!bodyAr && !bodyEn) { show(msg, 'err', 'اكتب المحتوى بالعربي أو بالإنجليزي.'); return; }
+
+    var btn = $('b_' + k.kind); btn.disabled = true;
+    var id = state.itemEdit[k.kind];
+    var job;
+    if (id) {
+      job = sb.from('site_items').update(row).eq('id', id);
+    } else {
+      var maxOrder = state.items.filter(function (r) { return r.kind === k.kind; })
+        .reduce(function (m, r) { return Math.max(m, r.sort_order || 0); }, -1);
+      row.sort_order = maxOrder + 1;
+      job = sb.from('site_items').insert(row);
+    }
+    job.then(function (res) {
+      if (res.error) throw res.error;
+      show(msg, 'ok', id ? 'اتعدّل.' : 'اتضاف. حدّث صفحة الموقع وهتلاقيه.');
+      resetItemForm(k);
+      return loadItems();
+    }).catch(function (err) {
+      show(msg, 'err', 'مشكلة في الحفظ: ' + (err && err.message ? err.message : 'حاول تاني'));
+    }).then(function () { btn.disabled = false; });
+  }
+
+  function editItem(k, id) {
+    var r = state.items.filter(function (x) { return x.id === id; })[0];
+    if (!r) return;
+    state.itemEdit[k.kind] = r.id;
+    if (k.hasTitle) {
+      $('f_' + k.kind + '_t_ar').value = r.title_ar || '';
+      $('f_' + k.kind + '_t_en').value = r.title_en || '';
+    }
+    $('f_' + k.kind + '_ar').value = r.body_ar || '';
+    $('f_' + k.kind + '_en').value = r.body_en || '';
+    $('b_' + k.kind).textContent = 'حفظ التعديل';
+    $('r_' + k.kind).hidden = false;
+    clear($('m_' + k.kind));
+    $('form_' + k.kind).scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  function removeItem(k, id) {
+    var r = state.items.filter(function (x) { return x.id === id; })[0];
+    if (!confirm('تحذف «' + ((r && (r.title_ar || r.body_ar || r.body_en)) || 'العنصر') + '» من الموقع؟')) return;
+    sb.from('site_items').delete().eq('id', id).then(function (res) {
+      if (res.error) { show($('m_' + k.kind), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+      show($('m_' + k.kind), 'ok', 'اتحذف.');
+      if (state.itemEdit[k.kind] === id) resetItemForm(k);
+      loadItems();
+    });
+  }
+
+  /* the order of one kind is rewritten as 0,1,2… after every move */
+  function moveItem(k, id, dir) {
+    var rows = state.items.filter(function (x) { return x.kind === k.kind; });
+    var i = rows.map(function (x) { return x.id; }).indexOf(id);
+    var j = i + dir;
+    if (i < 0 || j < 0 || j >= rows.length) return;
+    var t = rows[i]; rows[i] = rows[j]; rows[j] = t;
+    Promise.all(rows.map(function (x, idx) {
+      return sb.from('site_items').update({ sort_order: idx }).eq('id', x.id);
+    })).then(function (res) {
+      var bad = res.filter(function (x) { return x.error; })[0];
+      if (bad) { show($('m_' + k.kind), 'err', 'مشكلة في الترتيب: ' + bad.error.message); return; }
+      loadItems();
+    });
+  }
+
+  function renderItemTables() {
+    ITEM_KINDS.forEach(function (k) {
+      var rows = state.items.filter(function (x) { return x.kind === k.kind; });
+      var body = $('tb_' + k.kind), table = $('t_' + k.kind), muted = $('mu_' + k.kind);
+      if (!body) return;
+      body.innerHTML = '';
+      if (!rows.length) { table.hidden = true; muted.hidden = false; return; }
+      muted.hidden = true; table.hidden = false;
+      rows.forEach(function (r, i) {
+        var label = (r.title_ar || r.title_en ? '<strong>' + esc(r.title_ar || r.title_en) + '</strong><br>' : '') +
+          esc((r.body_ar || r.body_en || '').slice(0, 90));
+        var tr = document.createElement('tr');
+        tr.innerHTML =
+          '<td>' + (i + 1) + '</td><td>' + label + '</td>' +
+          '<td><div class="mini">' +
+          '<button class="ghost" type="button" data-iup="' + r.id + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+          '<button class="ghost" type="button" data-idown="' + r.id + '"' + (i === rows.length - 1 ? ' disabled' : '') + '>↓</button>' +
+          '</div></td>' +
+          '<td><div class="mini">' +
+          '<button class="ghost" type="button" data-iedit="' + r.id + '">تعديل</button>' +
+          '<button class="danger" type="button" data-idel="' + r.id + '">حذف</button>' +
+          '</div></td>';
+        body.appendChild(tr);
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-iedit]'), function (b) {
+        b.addEventListener('click', function () { editItem(k, b.getAttribute('data-iedit')); });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-idel]'), function (b) {
+        b.addEventListener('click', function () { removeItem(k, b.getAttribute('data-idel')); });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-iup]'), function (b) {
+        b.addEventListener('click', function () { moveItem(k, b.getAttribute('data-iup'), -1); });
+      });
+      Array.prototype.forEach.call(body.querySelectorAll('[data-idown]'), function (b) {
+        b.addEventListener('click', function () { moveItem(k, b.getAttribute('data-idown'), 1); });
+      });
+    });
+  }
+
+  function loadItems() {
+    return sb.from('site_items').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true })
+      .then(function (res) {
+        if (res.error) { show($('itemsMsg'), 'err', 'مشكلة في تحميل العناصر: ' + res.error.message); return; }
+        state.items = res.data || [];
+        renderItemTables();
+      });
+  }
+
+  buildItemSections();
+
   /* ================= account: change password ================= */
   /* The new password is typed here, sent straight to Supabase auth and never
      stored, logged or echoed back into the page. */
@@ -739,5 +916,6 @@
     loadContent();
     loadSkills();
     loadCerts();
+    loadItems();
   }
 })();

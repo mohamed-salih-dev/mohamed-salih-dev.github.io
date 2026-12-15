@@ -12,7 +12,7 @@
   var cfg = window.SUPABASE_CONFIG;
   if (!cfg || !window.fetch) return;
 
-  var CACHE_KEY = 'portfolio_content_v1';
+  var CACHE_KEY = 'portfolio_content_v2';
   var TIMEOUT_MS = 9000;
 
   function esc(s) {
@@ -140,6 +140,52 @@
     });
   }
 
+  /* ---------- items he added: about paragraphs, hero points, side card ---------- */
+  function renderItems(rows) {
+    var groups = { about_para: [], hero_meta: [], side_fact: [] };
+    (rows || []).forEach(function (r) { if (r && groups[r.kind]) groups[r.kind].push(r); });
+
+    function pair(r, field) {
+      return {
+        ar: r[field + '_ar'] || r[field + '_en'] || '',
+        en: r[field + '_en'] || r[field + '_ar'] || ''
+      };
+    }
+
+    var paras = document.querySelector('[data-region="about_paras"]');
+    if (paras && groups.about_para.length) {
+      paras.innerHTML = groups.about_para.map(function (r) {
+        var v = pair(r, 'body');
+        return '<p><span class="ar">' + html(v.ar) + '</span><span class="en">' + html(v.en) + '</span></p>';
+      }).join('');
+    }
+
+    var meta = document.querySelector('[data-region="hero_meta"]');
+    if (meta && groups.hero_meta.length) {
+      meta.innerHTML = groups.hero_meta.map(function (r) {
+        var v = pair(r, 'body');
+        return '<li><span class="ar">' + html(v.ar) + '</span><span class="en">' + html(v.en) + '</span></li>';
+      }).join('');
+    }
+
+    /* the contact fact stays as written in the page: it carries the links */
+    var side = document.querySelector('.about-side');
+    var contact = document.getElementById('sideContact');
+    if (side && contact && groups.side_fact.length) {
+      Array.prototype.forEach.call(side.querySelectorAll('.fact.dyn'), function (el) {
+        el.parentNode.removeChild(el);
+      });
+      groups.side_fact.forEach(function (r) {
+        var t = pair(r, 'title'), v = pair(r, 'body');
+        var div = document.createElement('div');
+        div.className = 'fact dyn';
+        div.innerHTML = '<dt><span class="ar">' + esc(t.ar) + '</span><span class="en">' + esc(t.en) + '</span></dt>' +
+          '<dd><span class="ar">' + html(v.ar) + '</span><span class="en">' + html(v.en) + '</span></dd>';
+        side.insertBefore(div, contact);
+      });
+    }
+  }
+
   /* ---------- load ---------- */
   function apply(data) {
     var map = {};
@@ -148,6 +194,7 @@
     applyContact(map);
     renderSkills(data.skills);
     renderCerts(data.certs);
+    renderItems(data.items);
   }
 
   function cached() {
@@ -177,10 +224,11 @@
     Promise.all([
       getWith('site_content?select=key,value_ar,value_en'),
       getWith('skills?select=*&order=sort_order.asc,created_at.asc'),
-      getWith('certificates?select=*&order=sort_order.asc,created_at.asc')
+      getWith('certificates?select=*&order=sort_order.asc,created_at.asc'),
+      getWith('site_items?select=kind,title_ar,title_en,body_ar,body_en&order=sort_order.asc,created_at.asc')
     ]).then(function (res) {
       if (timer) clearTimeout(timer);
-      var data = { content: res[0] || [], skills: res[1] || [], certs: res[2] || [] };
+      var data = { content: res[0] || [], skills: res[1] || [], certs: res[2] || [], items: res[3] || [] };
       apply(data);
       try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch (e) {}
     }).catch(function () {
