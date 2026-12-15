@@ -1,0 +1,737 @@
+/* Admin for the CV site: projects, page text, skills, certificates.
+ *
+ * Everything except the projects list is stored in Supabase:
+ *   site_content  key/value rows, Arabic and English
+ *   skills        one row per skill, sort_order controls the order
+ *   certificates  one row per certificate, sort_order controls the order
+ * Reads are open to anyone, writes are limited to the signed-in owner by RLS.
+ */
+(function () {
+  var cfg = window.SUPABASE_CONFIG;
+  var $ = function (id) { return document.getElementById(id); };
+  var loginCard = $('loginCard'), appCard = $('appCard'), signOutBtn = $('signOutBtn');
+  var loginMsg = $('loginMsg');
+
+  if (!cfg || !window.supabase) {
+    loginMsg.className = 'msg err';
+    loginMsg.textContent = 'مش قادر أحمّل مكتبة قاعدة البيانات. اتأكد من النت وحدّث الصفحة.';
+    return;
+  }
+  var sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+
+  var state = {
+    proj: { id: null, thumb: null, video: null },
+    projects: [],
+    skills: [],
+    certs: [],
+    content: {},
+    skillId: null,
+    certId: null
+  };
+
+  function show(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
+  function clear(el) { el.className = 'msg'; el.textContent = ''; }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function upload(file, prefix) {
+    var ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
+    var path = prefix + '/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
+    return sb.storage.from(cfg.bucket).upload(path, file, { contentType: file.type || undefined, upsert: false })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        return sb.storage.from(cfg.bucket).getPublicUrl(path).data.publicUrl;
+      });
+  }
+
+  /* ---------------- auth ---------------- */
+  $('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clear(loginMsg);
+    var btn = $('loginBtn'); btn.disabled = true; btn.textContent = 'بيدخل…';
+    sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        $('password').value = '';
+        enterApp(res.data.session);
+      })
+      .catch(function (err) {
+        show(loginMsg, 'err', err && err.message === 'Invalid login credentials'
+          ? 'الإيميل أو الباسورد غلط.'
+          : ('مشكلة في الدخول: ' + (err && err.message ? err.message : 'حاول تاني')));
+      })
+      .then(function () { btn.disabled = false; btn.textContent = 'دخول'; });
+  });
+
+  signOutBtn.addEventListener('click', function () {
+    sb.auth.signOut().then(function () { location.reload(); });
+  });
+
+  function enterApp(session) {
+    if (!session) { loginCard.hidden = false; appCard.hidden = true; signOutBtn.hidden = true; return; }
+    loginCard.hidden = true; appCard.hidden = false; signOutBtn.hidden = false;
+    loadAll();
+  }
+
+  sb.auth.getSession().then(function (res) {
+    enterApp(res && res.data ? res.data.session : null);
+  });
+
+  /* ---------------- tabs ---------------- */
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (tab) {
+    tab.addEventListener('click', function () {
+      var name = tab.getAttribute('data-tab');
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (t) {
+        t.classList.toggle('active', t === tab);
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('.panel'), function (p) {
+        p.hidden = p.id !== 'panel-' + name;
+      });
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+
+  /* ================= page text ================= */
+  var GROUPS = [
+    { title: 'أول الشاشة (الهيرو)', items: [
+      { key: 'hero.pill', label: 'الشريط الصغير فوق الاسم' },
+      { key: 'hero.name1', label: 'الاسم — السطر الأول' },
+      { key: 'hero.name2', label: 'الاسم — السطر التاني' },
+      { key: 'hero.role', label: 'المسمى الوظيفي', hint: 'سطر لكل صيغة — بيتكتبوا واحدة ورا التانية فوق', multi: true },
+      { key: 'hero.lede', label: 'السطر التعريفي تحت الاسم', multi: true },
+      { key: 'hero.meta1', label: 'نقطة تحت الأزرار — الأولى' },
+      { key: 'hero.meta2', label: 'نقطة تحت الأزرار — التانية' },
+      { key: 'btn_email', label: 'نص زر الإيميل' },
+      { key: 'btn_whatsapp', label: 'نص زر واتساب' }
+    ]},
+    { title: 'قسم النبذة', items: [
+      { key: 'about.title', label: 'عنوان القسم' },
+      { key: 'about.sub', label: 'السطر تحت العنوان' },
+      { key: 'about.stat1_n', label: 'الرقم الكبير — الأول', one: true },
+      { key: 'about.stat1_l', label: 'وصف الرقم — الأول' },
+      { key: 'about.stat2_n', label: 'الرقم الكبير — التاني', one: true },
+      { key: 'about.stat2_l', label: 'وصف الرقم — التاني' },
+      { key: 'about.stat3_n', label: 'الرقم الكبير — التالت', one: true },
+      { key: 'about.stat3_l', label: 'وصف الرقم — التالت' },
+      { key: 'about.p1', label: 'الفقرة الأولى', multi: true },
+      { key: 'about.p2', label: 'الفقرة التانية', multi: true },
+      { key: 'about.fact1_t', label: 'بطاقة جانبية: عنوان التخصص' },
+      { key: 'about.fact1_d', label: 'بطاقة جانبية: التخصص' },
+      { key: 'about.fact2_t', label: 'بطاقة جانبية: عنوان التقنيات' },
+      { key: 'about.stack', label: 'التقنيات', hint: 'سطر لكل مجموعة', one: true, multi: true },
+      { key: 'about.fact3_t', label: 'بطاقة جانبية: عنوان الشهادات' },
+      { key: 'about.fact3_d', label: 'بطاقة جانبية: الشهادات' },
+      { key: 'about.fact4_t', label: 'بطاقة جانبية: عنوان التواصل' }
+    ]},
+    { title: 'عناوين الأقسام', items: [
+      { key: 'skills.title', label: 'عنوان قسم المهارات' },
+      { key: 'skills.sub', label: 'السطر تحت عنوان المهارات' },
+      { key: 'work.title', label: 'عنوان قسم الأعمال' },
+      { key: 'work.sub', label: 'السطر تحت عنوان الأعمال' },
+      { key: 'work.empty_tag', label: 'اللافتة الصغيرة لما مفيش مشاريع' },
+      { key: 'work.empty_text', label: 'كلام «قيد الإضافة»', multi: true },
+      { key: 'certs.title', label: 'عنوان قسم الشهادات' },
+      { key: 'certs.sub', label: 'السطر تحت عنوان الشهادات' },
+      { key: 'contact.title', label: 'عنوان قسم التواصل' },
+      { key: 'contact.lede', label: 'كلام قسم التواصل', multi: true }
+    ]},
+    { title: 'آخر الصفحة', items: [
+      { key: 'footer.name', label: 'الاسم في الفوتر' }
+    ]},
+    { title: 'بيانات التواصل', items: [
+      { key: 'contact.email', label: 'الإيميل اللي بيتكتب على الصفحة', one: true, dir: 'ltr' },
+      { key: 'contact.whatsapp', label: 'رقم واتساب', hint: 'أرقام بس بكود الدولة، مثال 201022199563', one: true, dir: 'ltr' },
+      { key: 'contact.phone_display', label: 'شكل الرقم اللي بيتعرض', one: true, dir: 'ltr' }
+    ]}
+  ];
+
+  var FIELD_INPUTS = [];
+
+  function renderContentFields() {
+    var host = $('contentGroups');
+    host.innerHTML = '';
+    FIELD_INPUTS = [];
+
+    GROUPS.forEach(function (group) {
+      var box = document.createElement('div');
+      box.className = 'group';
+      box.innerHTML = '<h3>' + esc(group.title) + '</h3>';
+
+      group.items.forEach(function (item) {
+        var row = state.content[item.key] || { value_ar: '', value_en: '' };
+        var wrap = document.createElement('div');
+        wrap.className = 'fld';
+        var hint = item.hint ? ' <span class="hint">(' + esc(item.hint) + ')</span>' : '';
+        var tag = item.multi ? 'textarea' : 'input';
+        var dirAttr = item.dir ? ' dir="' + item.dir + '"' : '';
+
+        if (item.one) {
+          wrap.innerHTML = '<label>' + esc(item.label) + hint + '</label>' +
+            '<' + tag + ' id="c_' + item.key + '"' + dirAttr + '></' + tag + '>';
+          var el = wrap.querySelector('#' + 'c_' + item.key);
+          el.value = row.value_ar || row.value_en || '';
+          FIELD_INPUTS.push({ item: item, ar: el, en: null });
+        } else {
+          wrap.innerHTML = '<label>' + esc(item.label) + hint + '</label>' +
+            '<div class="pair">' +
+            '<div><span class="hint">عربي</span><' + tag + ' id="c_' + item.key + '_ar"></' + tag + '></div>' +
+            '<div><span class="hint">English</span><' + tag + ' id="c_' + item.key + '_en" dir="ltr"></' + tag + '></div>' +
+            '</div>';
+          var arEl = wrap.querySelector('#' + 'c_' + item.key + '_ar');
+          var enEl = wrap.querySelector('#' + 'c_' + item.key + '_en');
+          arEl.value = row.value_ar || '';
+          enEl.value = row.value_en || '';
+          FIELD_INPUTS.push({ item: item, ar: arEl, en: enEl });
+        }
+        box.appendChild(wrap);
+      });
+      host.appendChild(box);
+    });
+  }
+
+  $('saveContentBtn').addEventListener('click', function () {
+    var msg = $('contentMsg'), saved = $('contentSaved');
+    clear(msg); saved.textContent = '';
+    var btn = $('saveContentBtn'); btn.disabled = true; btn.textContent = 'بيحفظ…';
+
+    var now = new Date().toISOString();
+    var rows = FIELD_INPUTS.map(function (f) {
+      var ar = f.ar.value;
+      var en = f.en ? f.en.value : ar;
+      return { key: f.item.key, value_ar: ar, value_en: en, updated_at: now };
+    });
+
+    sb.from('site_content').upsert(rows, { onConflict: 'key' }).then(function (res) {
+      if (res.error) throw res.error;
+      rows.forEach(function (r) { state.content[r.key] = r; });
+      show(msg, 'ok', 'اتحفظ. حدّث صفحة الموقع وهتلاقي التعديل.');
+    }).catch(function (err) {
+      show(msg, 'err', 'مشكلة في الحفظ: ' + (err && err.message ? err.message : 'حاول تاني'));
+    }).then(function () {
+      btn.disabled = false; btn.textContent = 'حفظ النصوص';
+    });
+  });
+
+  /* ================= skills ================= */
+  function loadSkills() {
+    return sb.from('skills').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true })
+      .then(function (res) {
+        if (res.error) { show($('skillMsg'), 'err', 'مشكلة في تحميل المهارات: ' + res.error.message); return; }
+        state.skills = res.data || [];
+        renderSkills();
+      });
+  }
+
+  function renderSkills() {
+    var body = $('skillsBody'), table = $('skillsTable'), muted = $('skillsMuted');
+    body.innerHTML = '';
+    if (!state.skills.length) { table.hidden = true; muted.hidden = false; muted.textContent = 'لسه مفيش مهارات في قاعدة البيانات.'; return; }
+    muted.hidden = true; table.hidden = false;
+
+    state.skills.forEach(function (s, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (i + 1) + '</td>' +
+        '<td><strong dir="ltr">' + esc(s.name) + '</strong><br><span class="hint">' + esc((s.desc_ar || '').slice(0, 60)) + '</span></td>' +
+        '<td><span class="hint" dir="ltr">' + esc(s.cert_no || '—') + '</span></td>' +
+        '<td><div class="mini">' +
+        '<button class="ghost" type="button" data-up="' + s.id + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="ghost" type="button" data-down="' + s.id + '"' + (i === state.skills.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '</div></td>' +
+        '<td><div class="mini"><button class="ghost" type="button" data-edit="' + s.id + '">تعديل</button>' +
+        '<button class="danger" type="button" data-del="' + s.id + '">حذف</button></div></td>';
+      body.appendChild(tr);
+    });
+
+    Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (b) {
+      b.addEventListener('click', function () { editSkill(b.getAttribute('data-edit')); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function () { removeSkill(b.getAttribute('data-del')); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-up]'), function (b) {
+      b.addEventListener('click', function () { moveSkill(b.getAttribute('data-up'), -1); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-down]'), function (b) {
+      b.addEventListener('click', function () { moveSkill(b.getAttribute('data-down'), 1); });
+    });
+  }
+
+  function resetSkillForm() {
+    state.skillId = null;
+    $('skillForm').reset();
+    $('skillFormTitle').textContent = 'مهارة جديدة';
+    $('skillSaveBtn').textContent = 'حفظ المهارة';
+    $('skillResetBtn').hidden = true;
+    clear($('skillMsg'));
+  }
+
+  function editSkill(id) {
+    var s = state.skills.filter(function (r) { return r.id === id; })[0];
+    if (!s) return;
+    state.skillId = s.id;
+    $('sk_name').value = s.name || '';
+    $('sk_desc_ar').value = s.desc_ar || '';
+    $('sk_desc_en').value = s.desc_en || '';
+    $('sk_cert').value = s.cert_no || '';
+    $('skillFormTitle').textContent = 'تعديل: ' + (s.name || '');
+    $('skillSaveBtn').textContent = 'حفظ التعديل';
+    $('skillResetBtn').hidden = false;
+    clear($('skillMsg'));
+    $('skillForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  $('skillResetBtn').addEventListener('click', resetSkillForm);
+
+  $('skillForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clear($('skillMsg'));
+    var name = $('sk_name').value.trim();
+    if (!name) { show($('skillMsg'), 'err', 'اسم المهارة مطلوب.'); return; }
+
+    var btn = $('skillSaveBtn'); btn.disabled = true;
+    var row = {
+      name: name,
+      desc_ar: $('sk_desc_ar').value.trim() || null,
+      desc_en: $('sk_desc_en').value.trim() || null,
+      cert_no: $('sk_cert').value.trim() || null
+    };
+
+    var job;
+    if (state.skillId) {
+      job = sb.from('skills').update(row).eq('id', state.skillId);
+    } else {
+      var maxOrder = state.skills.reduce(function (m, s) { return Math.max(m, s.sort_order || 0); }, -1);
+      row.sort_order = maxOrder + 1;
+      job = sb.from('skills').insert(row);
+    }
+
+    job.then(function (res) {
+      if (res.error) throw res.error;
+      var wasEdit = !!state.skillId;
+      resetSkillForm();
+      show($('skillMsg'), 'ok', wasEdit ? 'اتعدّلت.' : 'اتضافت. هتلاقيها في قسم المهارات على الموقع.');
+      return loadSkills();
+    }).catch(function (err) {
+      show($('skillMsg'), 'err', 'مشكلة في الحفظ: ' + (err && err.message ? err.message : 'حاول تاني'));
+    }).then(function () { btn.disabled = false; });
+  });
+
+  function removeSkill(id) {
+    var s = state.skills.filter(function (r) { return r.id === id; })[0];
+    if (!confirm('تحذف مهارة «' + ((s && s.name) || '') + '» من الموقع؟')) return;
+    sb.from('skills').delete().eq('id', id).then(function (res) {
+      if (res.error) { show($('skillMsg'), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+      show($('skillMsg'), 'ok', 'اتحذفت.');
+      if (state.skillId === id) resetSkillForm();
+      loadSkills();
+    });
+  }
+
+  function moveSkill(id, dir) {
+    var i = state.skills.map(function (s) { return s.id; }).indexOf(id);
+    var j = i + dir;
+    if (i < 0 || j < 0 || j >= state.skills.length) return;
+    var a = state.skills[i], b = state.skills[j];
+    var ao = a.sort_order, bo = b.sort_order;
+    if (ao === bo) { ao = i; bo = j; }
+    Promise.all([
+      sb.from('skills').update({ sort_order: bo }).eq('id', a.id),
+      sb.from('skills').update({ sort_order: ao }).eq('id', b.id)
+    ]).then(function (res) {
+      var bad = res.filter(function (r) { return r.error; })[0];
+      if (bad) { show($('skillMsg'), 'err', 'مشكلة في الترتيب: ' + bad.error.message); return; }
+      loadSkills();
+    });
+  }
+
+  /* ================= certificates ================= */
+  function loadCerts() {
+    return sb.from('certificates').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: true })
+      .then(function (res) {
+        if (res.error) { show($('certMsg'), 'err', 'مشكلة في تحميل الشهادات: ' + res.error.message); return; }
+        state.certs = res.data || [];
+        renderCerts();
+      });
+  }
+
+  function renderCerts() {
+    var body = $('certsBody'), table = $('certsTable'), muted = $('certsMuted');
+    body.innerHTML = '';
+    if (!state.certs.length) { table.hidden = true; muted.hidden = false; muted.textContent = 'لسه مفيش شهادات في قاعدة البيانات.'; return; }
+    muted.hidden = true; table.hidden = false;
+
+    state.certs.forEach(function (c, i) {
+      var tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + (c.thumb_url ? '<img class="thumb" src="' + esc(c.thumb_url) + '" alt="">' : '<span class="thumb"></span>') + '</td>' +
+        '<td><strong dir="ltr">' + esc(c.title) + '</strong><br><span class="hint">' + esc(c.meta_ar || '') + '</span></td>' +
+        '<td><span class="hint" dir="ltr">' + esc(c.number || '—') + '</span></td>' +
+        '<td><div class="mini">' +
+        '<button class="ghost" type="button" data-up="' + c.id + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+        '<button class="ghost" type="button" data-down="' + c.id + '"' + (i === state.certs.length - 1 ? ' disabled' : '') + '>↓</button>' +
+        '</div></td>' +
+        '<td><div class="mini"><button class="ghost" type="button" data-edit="' + c.id + '">تعديل</button>' +
+        '<button class="danger" type="button" data-del="' + c.id + '">حذف</button></div></td>';
+      body.appendChild(tr);
+    });
+
+    Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (b) {
+      b.addEventListener('click', function () { editCert(b.getAttribute('data-edit')); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function () { removeCert(b.getAttribute('data-del')); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-up]'), function (b) {
+      b.addEventListener('click', function () { moveCert(b.getAttribute('data-up'), -1); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-down]'), function (b) {
+      b.addEventListener('click', function () { moveCert(b.getAttribute('data-down'), 1); });
+    });
+  }
+
+  function resetCertForm() {
+    state.certId = null;
+    $('certForm').reset();
+    $('ctPdfState').textContent = 'مفيش ملف';
+    $('ctThumbState').textContent = 'مفيش صورة';
+    $('certFormTitle').textContent = 'شهادة جديدة';
+    $('certSaveBtn').textContent = 'حفظ الشهادة';
+    $('certResetBtn').hidden = true;
+    clear($('certMsg'));
+  }
+
+  function editCert(id) {
+    var c = state.certs.filter(function (r) { return r.id === id; })[0];
+    if (!c) return;
+    state.certId = c.id;
+    $('ct_title').value = c.title || '';
+    $('ct_number').value = c.number || '';
+    $('ct_meta_ar').value = c.meta_ar || '';
+    $('ct_meta_en').value = c.meta_en || '';
+    $('ct_verify').value = c.verify_url || '';
+    $('ct_order').value = c.sort_order || 0;
+    $('ct_pdf').value = '';
+    $('ct_thumb').value = '';
+    $('ctPdfState').textContent = c.pdf_url ? 'فيه ملف محفوظ' : 'مفيش ملف';
+    $('ctThumbState').textContent = c.thumb_url ? 'فيه صورة محفوظة' : 'مفيش صورة';
+    $('certFormTitle').textContent = 'تعديل: ' + (c.title || '');
+    $('certSaveBtn').textContent = 'حفظ التعديل';
+    $('certResetBtn').hidden = false;
+    clear($('certMsg'));
+    $('certForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  $('certResetBtn').addEventListener('click', resetCertForm);
+
+  $('ct_pdf').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    $('ctPdfState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش ملف';
+  });
+  $('ct_thumb').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    $('ctThumbState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش صورة';
+  });
+
+  $('certForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clear($('certMsg'));
+    var title = $('ct_title').value.trim();
+    if (!title) { show($('certMsg'), 'err', 'اسم الشهادة مطلوب.'); return; }
+
+    var pdfFile = $('ct_pdf').files && $('ct_pdf').files[0];
+    var thumbFile = $('ct_thumb').files && $('ct_thumb').files[0];
+    if (pdfFile && pdfFile.size > 10 * 1048576) { show($('certMsg'), 'err', 'ملف الـPDF أكبر من 10 ميجا.'); return; }
+    if (thumbFile && thumbFile.size > 5 * 1048576) { show($('certMsg'), 'err', 'الصورة أكبر من 5 ميجا.'); return; }
+
+    var current = state.certId ? state.certs.filter(function (r) { return r.id === state.certId; })[0] : null;
+    var btn = $('certSaveBtn'); btn.disabled = true;
+
+    var pdfUrl = current ? current.pdf_url : null;
+    var thumbUrl = current ? current.thumb_url : null;
+
+    (pdfFile ? upload(pdfFile, 'certs') : Promise.resolve(pdfUrl))
+      .then(function (u) { pdfUrl = u; return thumbFile ? upload(thumbFile, 'certs') : thumbUrl; })
+      .then(function (u) {
+        thumbUrl = u;
+        var row = {
+          title: title,
+          number: $('ct_number').value.trim() || null,
+          meta_ar: $('ct_meta_ar').value.trim() || null,
+          meta_en: $('ct_meta_en').value.trim() || null,
+          verify_url: $('ct_verify').value.trim() || null,
+          pdf_url: pdfUrl || null,
+          thumb_url: thumbUrl || null,
+          sort_order: parseInt($('ct_order').value, 10) || 0
+        };
+        if (!state.certId) {
+          var maxOrder = state.certs.reduce(function (m, c) { return Math.max(m, c.sort_order || 0); }, -1);
+          row.sort_order = parseInt($('ct_order').value, 10) || (maxOrder + 1);
+        }
+        return state.certId
+          ? sb.from('certificates').update(row).eq('id', state.certId)
+          : sb.from('certificates').insert(row);
+      })
+      .then(function (res) {
+        if (res.error) throw res.error;
+        var wasEdit = !!state.certId;
+        resetCertForm();
+        show($('certMsg'), 'ok', wasEdit ? 'اتعدّلت.' : 'اتضافت. هتلاقيها في قسم الشهادات على الموقع.');
+        return loadCerts();
+      })
+      .catch(function (err) {
+        show($('certMsg'), 'err', 'مشكلة في الحفظ: ' + (err && err.message ? err.message : 'حاول تاني'));
+      })
+      .then(function () { btn.disabled = false; });
+  });
+
+  function removeCert(id) {
+    var c = state.certs.filter(function (r) { return r.id === id; })[0];
+    if (!confirm('تحذف شهادة «' + ((c && c.title) || '') + '» من الموقع؟')) return;
+    sb.from('certificates').delete().eq('id', id).then(function (res) {
+      if (res.error) { show($('certMsg'), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+      show($('certMsg'), 'ok', 'اتحذفت.');
+      if (state.certId === id) resetCertForm();
+      loadCerts();
+    });
+  }
+
+  function moveCert(id, dir) {
+    var i = state.certs.map(function (c) { return c.id; }).indexOf(id);
+    var j = i + dir;
+    if (i < 0 || j < 0 || j >= state.certs.length) return;
+    var a = state.certs[i], b = state.certs[j];
+    var ao = a.sort_order, bo = b.sort_order;
+    if (ao === bo) { ao = i; bo = j; }
+    Promise.all([
+      sb.from('certificates').update({ sort_order: bo }).eq('id', a.id),
+      sb.from('certificates').update({ sort_order: ao }).eq('id', b.id)
+    ]).then(function (res) {
+      var bad = res.filter(function (r) { return r.error; })[0];
+      if (bad) { show($('certMsg'), 'err', 'مشكلة في الترتيب: ' + bad.error.message); return; }
+      loadCerts();
+    });
+  }
+
+  /* ================= projects (unchanged behaviour) ================= */
+  var vt = $('video_type');
+  function syncVideoFields() {
+    var v = vt.value;
+    $('videoUrlField').hidden = (v === 'file' || v === 'none');
+    $('videoFileField').hidden = (v !== 'file');
+    $('video_url').placeholder = v === 'vimeo' ? 'https://vimeo.com/...' : 'https://youtu.be/...';
+  }
+  vt.addEventListener('change', syncVideoFields);
+  syncVideoFields();
+
+  $('thumb').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    $('thumbState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش صورة';
+  });
+  $('thumbClear').addEventListener('click', function () {
+    state.proj.thumb = null;
+    $('thumb').value = '';
+    $('thumbState').textContent = 'مفيش صورة (هتتشال لو كانت موجودة)';
+    $('thumbClear').hidden = true;
+  });
+  $('video_file').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    $('videoState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش ملف';
+  });
+
+  function resetProjForm() {
+    state.proj = { id: null, thumb: null, video: null };
+    $('projForm').reset();
+    vt.value = 'youtube'; syncVideoFields();
+    $('published').checked = true;
+    $('sort_order').value = 0;
+    $('thumbState').textContent = 'مفيش صورة';
+    $('videoState').textContent = 'مفيش ملف';
+    $('thumbClear').hidden = true;
+    $('formTitle').textContent = 'مشروع جديد';
+    $('saveBtn').textContent = 'حفظ المشروع';
+    $('resetBtn').hidden = true;
+    clear($('formMsg'));
+  }
+  $('resetBtn').addEventListener('click', resetProjForm);
+
+  $('projForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    clear($('formMsg'));
+    var btn = $('saveBtn');
+    var titleAr = $('title_ar').value.trim();
+    if (!titleAr) { show($('formMsg'), 'err', 'اسم المشروع بالعربي مطلوب.'); return; }
+
+    var thumbFile = $('thumb').files && $('thumb').files[0];
+    var videoFile = $('video_file').files && $('video_file').files[0];
+    if (thumbFile && thumbFile.size > 5 * 1048576) { show($('formMsg'), 'err', 'الصورة أكبر من 5 ميجا.'); return; }
+    if (vt.value === 'file' && videoFile && videoFile.size > 25 * 1048576) { show($('formMsg'), 'err', 'الفيديو أكبر من 25 ميجا. ارفعه على يوتيوب Unlisted وحط اللينك.'); return; }
+    if (vt.value === 'file' && !videoFile && !(state.proj.video && state.proj.video.type === 'file')) { show($('formMsg'), 'err', 'اختار ملف الفيديو أو بدّل النوع لـ لينك يوتيوب.'); return; }
+    if ((vt.value === 'youtube' || vt.value === 'vimeo') && !$('video_url').value.trim() && !(state.proj.video && state.proj.video.type === vt.value)) {
+      show($('formMsg'), 'err', 'حط لينك الفيديو.'); return;
+    }
+
+    btn.disabled = true; var oldLabel = btn.textContent; btn.textContent = 'بيحفظ…';
+
+    var thumbUrl = state.proj.thumb && state.proj.thumb.url ? state.proj.thumb.url : null;
+    var thumbJob = thumbFile ? upload(thumbFile, 'thumbs') : Promise.resolve(thumbUrl);
+
+    thumbJob.then(function (url) {
+      thumbUrl = url;
+      if (vt.value !== 'file') return null;
+      if (!videoFile) return state.proj.video ? state.proj.video.url : null;
+      return upload(videoFile, 'videos');
+    }).then(function (videoUrl) {
+      var row = {
+        title_ar: titleAr,
+        title_en: $('title_en').value.trim() || null,
+        desc_ar: $('desc_ar').value.trim() || null,
+        desc_en: $('desc_en').value.trim() || null,
+        thumb_url: thumbUrl,
+        video_type: vt.value === 'none' ? null : vt.value,
+        video_url: vt.value === 'none' ? null : (vt.value === 'file' ? (videoUrl || null) : $('video_url').value.trim() || null),
+        live_url: $('live_url').value.trim() || null,
+        sort_order: parseInt($('sort_order').value, 10) || 0,
+        published: $('published').checked
+      };
+      var q = state.proj.id
+        ? sb.from('projects').update(row).eq('id', state.proj.id).select()
+        : sb.from('projects').insert(row).select();
+      return q.then(function (res) {
+        if (res.error) throw res.error;
+        return res.data;
+      });
+    }).then(function () {
+      var wasEdit = !!state.proj.id;
+      resetProjForm();
+      show($('formMsg'), 'ok', wasEdit ? 'اتعدّل. الموقع هيتحدّث في ثانية.' : 'اتضاف. افتح الموقع هتلاقيه في قسم الأعمال.');
+      loadProjects();
+    }).catch(function (err) {
+      show($('formMsg'), 'err', 'مشكلة في الحفظ: ' + (err && (err.message || err.error_description) ? (err.message || err.error_description) : 'حاول تاني'));
+    }).then(function () {
+      btn.disabled = false; btn.textContent = oldLabel;
+    });
+  });
+
+  function loadProjects() {
+    sb.from('projects').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
+      .then(function (res) {
+        if (res.error) { $('listMuted').hidden = false; $('listMuted').textContent = 'مشكلة في تحميل القائمة: ' + res.error.message; return; }
+        state.projects = res.data || [];
+        renderProjects();
+      });
+  }
+
+  function renderProjects() {
+    var body = $('listBody'), table = $('listTable'), muted = $('listMuted');
+    body.innerHTML = '';
+    if (!state.projects.length) { table.hidden = true; muted.hidden = false; muted.textContent = 'لسه مفيش مشاريع.'; return; }
+    muted.hidden = true; table.hidden = false;
+    state.projects.forEach(function (p) {
+      var tr = document.createElement('tr');
+      var videoLabel = p.video_type === 'file' ? 'ملف مرفوع' : (p.video_type || '—');
+      tr.innerHTML =
+        '<td>' + (p.thumb_url ? '<img class="thumb" src="' + esc(p.thumb_url) + '" alt="">' : '<span class="thumb"></span>') + '</td>' +
+        '<td><strong>' + esc(p.title_ar || p.title_en) + '</strong><br><span class="hint" dir="ltr">' + esc(p.title_en || '') + '</span></td>' +
+        '<td><span class="hint">' + esc(videoLabel) + '</span></td>' +
+        '<td>' + (p.published ? '<span class="badge">ظاهر</span>' : '<span class="badge off">مخفي</span>') + '</td>' +
+        '<td><div class="mini"><button class="ghost" type="button" data-edit="' + p.id + '">تعديل</button>' +
+        '<button class="danger" type="button" data-del="' + p.id + '">حذف</button></div></td>';
+      body.appendChild(tr);
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-edit]'), function (b) {
+      b.addEventListener('click', function () { startEdit(b.getAttribute('data-edit')); });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function () { remove(b.getAttribute('data-del')); });
+    });
+  }
+
+  function startEdit(id) {
+    var p = state.projects.filter(function (r) { return r.id === id; })[0];
+    if (!p) return;
+    state.proj = { id: p.id, thumb: p.thumb_url ? { url: p.thumb_url } : null, video: p.video_type ? { type: p.video_type, url: p.video_url } : null };
+    $('title_ar').value = p.title_ar || '';
+    $('title_en').value = p.title_en || '';
+    $('desc_ar').value = p.desc_ar || '';
+    $('desc_en').value = p.desc_en || '';
+    $('live_url').value = p.live_url || '';
+    $('sort_order').value = p.sort_order || 0;
+    $('published').checked = !!p.published;
+    vt.value = p.video_type || 'none'; syncVideoFields();
+    $('video_url').value = (p.video_type === 'youtube' || p.video_type === 'vimeo') ? (p.video_url || '') : '';
+    $('video_file').value = '';
+    $('videoState').textContent = p.video_type === 'file' ? 'فيه فيديو مرفوع' : 'مفيش ملف';
+    $('thumbState').textContent = p.thumb_url ? 'فيه صورة' : 'مفيش صورة';
+    $('thumbClear').hidden = !p.thumb_url;
+    $('formTitle').textContent = 'تعديل: ' + (p.title_ar || p.title_en || '');
+    $('saveBtn').textContent = 'حفظ التعديل';
+    $('resetBtn').hidden = false;
+    clear($('formMsg'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function remove(id) {
+    var p = state.projects.filter(function (r) { return r.id === id; })[0];
+    if (!confirm('تحذف «' + ((p && (p.title_ar || p.title_en)) || 'المشروع') + '»؟')) return;
+    sb.from('projects').delete().eq('id', id).then(function (res) {
+      if (res.error) { show($('formMsg'), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+      show($('formMsg'), 'ok', 'اتحذف.');
+      if (state.proj.id === id) resetProjForm();
+      loadProjects();
+    });
+  }
+
+  /* ================= account: change password ================= */
+  /* The new password is typed here, sent straight to Supabase auth and never
+     stored, logged or echoed back into the page. */
+  $('pwForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var msg = $('pwMsg');
+    clear(msg);
+    var a = $('pw1').value;
+    var b = $('pw2').value;
+
+    if (!a || !b) { show(msg, 'err', 'اكتب الباسورد الجديد في الخانتين.'); return; }
+    if (a.length < 8) { show(msg, 'err', 'الباسورد لازم 8 حروف أو أرقام على الأقل.'); return; }
+    if (a !== b) { show(msg, 'err', 'الباسوردين مش زي بعض. اكتبهم تاني.'); return; }
+
+    var btn = $('pwBtn'); btn.disabled = true; btn.textContent = 'بيحفظ…';
+    sb.auth.updateUser({ password: a }).then(function (res) {
+      if (res.error) throw res.error;
+      $('pw1').value = ''; $('pw2').value = '';
+      show(msg, 'ok', 'اتغير الباسورد. استخدمه في الدخول المرة الجاية.');
+    }).catch(function (err) {
+      var text = (err && (err.message || err.error_description)) || '';
+      if (/should be different|same as the old/i.test(text)) {
+        show(msg, 'err', 'الباسورد الجديد لازم يكون مختلف عن القديم.');
+      } else if (/at least|weak|length/i.test(text)) {
+        show(msg, 'err', 'الباسورد ضعيف. جرب واحد أطول أو فيه أرقام.');
+      } else {
+        show(msg, 'err', 'مشكلة في تغيير الباسورد: ' + (text || 'حاول تاني'));
+      }
+    }).then(function () {
+      btn.disabled = false; btn.textContent = 'حفظ الباسورد';
+    });
+  });
+
+  /* ================= boot ================= */
+  function loadContent() {
+    return sb.from('site_content').select('*').then(function (res) {
+      if (res.error) { show($('contentMsg'), 'err', 'مشكلة في تحميل النصوص: ' + res.error.message); return; }
+      state.content = {};
+      (res.data || []).forEach(function (r) { state.content[r.key] = r; });
+      renderContentFields();
+    });
+  }
+
+  function loadAll() {
+    loadProjects();
+    loadContent();
+    loadSkills();
+    loadCerts();
+  }
+})();

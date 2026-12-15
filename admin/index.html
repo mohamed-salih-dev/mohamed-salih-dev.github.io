@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>إدارة الأعمال — محمد صالح</title>
+<title>إدارة الموقع — محمد صالح</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="icon" href="../assets/favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -21,7 +21,7 @@
     radial-gradient(700px 500px at 4% 8%, rgba(79,70,229,.10), transparent 62%), var(--bg);
     font-size:15px; line-height:1.6; min-block-size:100vh; }
   a{ color:inherit; }
-  .wrap{ inline-size:min(980px,100% - 2rem); margin-inline:auto; padding-block:1.6rem 3rem; }
+  .wrap{ inline-size:min(1000px,100% - 2rem); margin-inline:auto; padding-block:1.6rem 3rem; }
   .top{ display:flex; align-items:center; gap:.8rem; margin-block-end:1.4rem; flex-wrap:wrap; }
   .brand{ display:inline-flex; align-items:center; gap:.6rem; font-weight:600; text-decoration:none; }
   .brand-mark{ inline-size:36px; block-size:36px; border-radius:12px; display:grid; place-items:center; color:#fff; font-weight:700;
@@ -31,6 +31,7 @@
     box-shadow:0 20px 44px -36px rgba(20,19,26,.7); }
   h1{ font-size:1.25rem; margin:0 0 .3rem; font-weight:600; }
   h2{ font-size:1rem; margin:0 0 .8rem; font-weight:600; }
+  h3{ font-size:.92rem; margin:0 0 .6rem; font-weight:600; }
   .muted{ color:var(--ink-soft); font-size:.9rem; margin:0 0 1rem; }
   label{ display:block; font-size:.85rem; font-weight:600; margin-block-end:.3rem; }
   .hint{ font-size:.78rem; color:var(--ink-faint); font-weight:400; }
@@ -55,7 +56,7 @@
   .msg.err{ display:block; background:#FEF3F2; border:1px solid #F3C9C4; color:#B42318; }
   table{ inline-size:100%; border-collapse:collapse; font-size:.88rem; }
   th,td{ text-align:start; padding:.55rem .4rem; border-block-end:1px solid var(--line); vertical-align:middle; }
-  th{ font-size:.75rem; color:var(--ink-faint); font-weight:600; text-transform:none; }
+  th{ font-size:.75rem; color:var(--ink-faint); font-weight:600; }
   td .mini{ display:flex; gap:.4rem; }
   td button{ padding:.3rem .7rem; font-size:.8rem; }
   .thumb{ inline-size:64px; block-size:40px; border-radius:8px; object-fit:cover; background:#EFEAE1; display:block; }
@@ -64,7 +65,22 @@
   .sep{ margin-block:1.4rem; border:0; border-block-start:1px solid var(--line); }
   .file-row{ display:flex; gap:.6rem; align-items:center; flex-wrap:wrap; }
   .file-row input[type=file]{ font:inherit; font-size:.85rem; }
-  @media (max-width:640px){ .grid{ grid-template-columns:1fr; } }
+  /* tabs */
+  .tabs{ display:flex; gap:.4rem; flex-wrap:wrap; margin-block-end:1rem; }
+  .tab{ background:#fff; color:var(--ink-soft); border:1px solid var(--line); border-radius:999px; padding:.45rem 1rem; font-size:.88rem; font-weight:600; }
+  .tab:hover{ background:var(--accent-soft); border-color:var(--accent); color:var(--accent); }
+  .tab.active{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  .tab.active:hover{ background:var(--ink); border-color:var(--ink); color:#fff; }
+  .panel[hidden]{ display:none; }
+  .group{ border-block-start:1px solid var(--line); padding-block-start:1rem; margin-block-start:1.2rem; }
+  .group:first-child{ border-block-start:0; padding-block-start:0; margin-block-start:0; }
+  .group > h3{ color:var(--accent); font-size:.85rem; letter-spacing:.01em; }
+  .pair{ display:grid; grid-template-columns:1fr 1fr; gap:.6rem; }
+  .pair .field{ margin-block-end:.7rem; }
+  .fld{ margin-block-end:1rem; }
+  .fld > label{ font-size:.82rem; }
+  .saved{ color:#11663F; font-size:.78rem; font-weight:600; }
+  @media (max-width:640px){ .grid,.pair{ grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
@@ -79,8 +95,8 @@
 
   <!-- login -->
   <section class="card" id="loginCard">
-    <h1>إدارة الأعمال</h1>
-    <p class="muted">ادخل بإيميلك وباسوردك، وبعدها تقدر تضيف وتعدّل وتحذف المشاريع من هنا.</p>
+    <h1>إدارة الموقع</h1>
+    <p class="muted">ادخل بإيميلك وباسوردك، وبعدها تقدر تعدّل كل حاجة في الموقع من هنا: النصوص، المهارات، الشهادات، وبيانات التواصل.</p>
     <form id="loginForm">
       <div class="field">
         <label for="email">الإيميل</label>
@@ -97,337 +113,246 @@
 
   <!-- app -->
   <section id="appCard" hidden>
-    <div class="card">
-      <h2 id="formTitle">مشروع جديد</h2>
-      <form id="projForm">
-        <div class="grid">
-          <div class="field">
-            <label for="title_ar">اسم المشروع بالعربي <span class="hint">(مطلوب)</span></label>
-            <input id="title_ar" type="text" required maxlength="120">
-          </div>
-          <div class="field">
-            <label for="title_en">اسم المشروع بالإنجليزي</label>
-            <input id="title_en" type="text" dir="ltr" maxlength="120">
-          </div>
-          <div class="field">
-            <label for="desc_ar">سطر عنه بالعربي</label>
-            <textarea id="desc_ar" maxlength="240"></textarea>
-          </div>
-          <div class="field">
-            <label for="desc_en">سطر عنه بالإنجليزي</label>
-            <textarea id="desc_en" dir="ltr" maxlength="240"></textarea>
-          </div>
-        </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" type="button" data-tab="projects">المشاريع</button>
+      <button class="tab" type="button" data-tab="content">نصوص الموقع</button>
+      <button class="tab" type="button" data-tab="skills">المهارات</button>
+      <button class="tab" type="button" data-tab="certs">الشهادات</button>
+      <button class="tab" type="button" data-tab="account">الحساب</button>
+    </nav>
 
-        <div class="field">
-          <label for="thumb">صورة المشروع <span class="hint">(jpg / png / webp — أقل من 5 ميجا، مقاس أحسن حاجة 1600×900)</span></label>
-          <div class="file-row">
-            <input id="thumb" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
-            <span class="hint" id="thumbState">مفيش صورة</span>
-            <button class="ghost" type="button" id="thumbClear" hidden>شيل الصورة</button>
-          </div>
-        </div>
-
-        <div class="grid">
-          <div class="field">
-            <label for="video_type">الفيديو</label>
-            <select id="video_type">
-              <option value="youtube">لينك يوتيوب (الأفضل — Unlisted)</option>
-              <option value="vimeo">لينك فيميو</option>
-              <option value="file">رفع ملف فيديو (حتى 25 ميجا)</option>
-              <option value="none">بدون فيديو</option>
-            </select>
-          </div>
-          <div class="field" id="videoUrlField">
-            <label for="video_url">لينك الفيديو</label>
-            <input id="video_url" type="text" dir="ltr" placeholder="https://youtu.be/...">
-          </div>
-          <div class="field" id="videoFileField" hidden>
-            <label for="video_file">ملف الفيديو <span class="hint">(mp4 / webm — حتى 25 ميجا)</span></label>
-            <div class="file-row">
-              <input id="video_file" type="file" accept="video/mp4,video/webm,video/quicktime">
-              <span class="hint" id="videoState">مفيش ملف</span>
+    <!-- ============ projects ============ -->
+    <div class="panel" id="panel-projects">
+      <div class="card">
+        <h2 id="formTitle">مشروع جديد</h2>
+        <form id="projForm">
+          <div class="grid">
+            <div class="field">
+              <label for="title_ar">اسم المشروع بالعربي <span class="hint">(مطلوب)</span></label>
+              <input id="title_ar" type="text" required maxlength="120">
+            </div>
+            <div class="field">
+              <label for="title_en">اسم المشروع بالإنجليزي</label>
+              <input id="title_en" type="text" dir="ltr" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="desc_ar">سطر عنه بالعربي</label>
+              <textarea id="desc_ar" maxlength="240"></textarea>
+            </div>
+            <div class="field">
+              <label for="desc_en">سطر عنه بالإنجليزي</label>
+              <textarea id="desc_en" dir="ltr" maxlength="240"></textarea>
             </div>
           </div>
-          <div class="field">
-            <label for="live_url">لينك المشروع نفسه <span class="hint">(اختياري)</span></label>
-            <input id="live_url" type="url" dir="ltr" placeholder="https://...">
-          </div>
-          <div class="field">
-            <label for="sort_order">الترتيب <span class="hint">(الأصغر يظهر الأول)</span></label>
-            <input id="sort_order" type="number" value="0" step="1">
-          </div>
-        </div>
 
-        <div class="field">
-          <label style="display:flex;gap:.5rem;align-items:center;font-weight:500">
-            <input id="published" type="checkbox" checked style="inline-size:18px;block-size:18px">
-            ظاهر على الموقع
-          </label>
-        </div>
+          <div class="field">
+            <label for="thumb">صورة المشروع <span class="hint">(jpg / png / webp — أقل من 5 ميجا، مقاس أحسن حاجة 1600×900)</span></label>
+            <div class="file-row">
+              <input id="thumb" type="file" accept="image/jpeg,image/png,image/webp,image/gif">
+              <span class="hint" id="thumbState">مفيش صورة</span>
+              <button class="ghost" type="button" id="thumbClear" hidden>شيل الصورة</button>
+            </div>
+          </div>
 
-        <div class="row">
-          <button id="saveBtn" type="submit">حفظ المشروع</button>
-          <button class="ghost" type="button" id="resetBtn" hidden>إلغاء التعديل</button>
-        </div>
-        <div class="msg" id="formMsg"></div>
-      </form>
+          <div class="grid">
+            <div class="field">
+              <label for="video_type">الفيديو</label>
+              <select id="video_type">
+                <option value="youtube">لينك يوتيوب (الأفضل — Unlisted)</option>
+                <option value="vimeo">لينك فيميو</option>
+                <option value="file">رفع ملف فيديو (حتى 25 ميجا)</option>
+                <option value="none">بدون فيديو</option>
+              </select>
+            </div>
+            <div class="field" id="videoUrlField">
+              <label for="video_url">لينك الفيديو</label>
+              <input id="video_url" type="text" dir="ltr" placeholder="https://youtu.be/...">
+            </div>
+            <div class="field" id="videoFileField" hidden>
+              <label for="video_file">ملف الفيديو <span class="hint">(mp4 / webm — حتى 25 ميجا)</span></label>
+              <div class="file-row">
+                <input id="video_file" type="file" accept="video/mp4,video/webm,video/quicktime">
+                <span class="hint" id="videoState">مفيش ملف</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="live_url">لينك المشروع نفسه <span class="hint">(اختياري)</span></label>
+              <input id="live_url" type="url" dir="ltr" placeholder="https://...">
+            </div>
+            <div class="field">
+              <label for="sort_order">الترتيب <span class="hint">(الأصغر يظهر الأول)</span></label>
+              <input id="sort_order" type="number" value="0" step="1">
+            </div>
+          </div>
+
+          <div class="field">
+            <label style="display:flex;gap:.5rem;align-items:center;font-weight:500">
+              <input id="published" type="checkbox" checked style="inline-size:18px;block-size:18px">
+              ظاهر على الموقع
+            </label>
+          </div>
+
+          <div class="row">
+            <button id="saveBtn" type="submit">حفظ المشروع</button>
+            <button class="ghost" type="button" id="resetBtn" hidden>إلغاء التعديل</button>
+          </div>
+          <div class="msg" id="formMsg"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2>المشاريع على الموقع</h2>
+        <p class="muted" id="listMuted">لسه مفيش مشاريع.</p>
+        <table id="listTable" hidden>
+          <thead><tr><th>الصورة</th><th>الاسم</th><th>الفيديو</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="listBody"></tbody>
+        </table>
+      </div>
     </div>
 
-    <div class="card" style="margin-block-start:1.1rem">
-      <h2>المشاريع على الموقع</h2>
-      <p class="muted" id="listMuted">لسه مفيش مشاريع.</p>
-      <table id="listTable" hidden>
-        <thead><tr><th>الصورة</th><th>الاسم</th><th>الفيديو</th><th>الحالة</th><th></th></tr></thead>
-        <tbody id="listBody"></tbody>
-      </table>
+    <!-- ============ site text ============ -->
+    <div class="panel" id="panel-content" hidden>
+      <div class="card">
+        <h2>نصوص الموقع</h2>
+        <p class="muted">كل كلام الصفحة من هنا. العربي والإنجليزي جنب بعض — عدّل اللي تحبه واضغط حفظ. اللي تسيبه زي ما هو مش هيتغير.</p>
+        <div id="contentGroups"></div>
+        <div class="row" style="margin-block-start:1.2rem">
+          <button id="saveContentBtn" type="button">حفظ النصوص</button>
+          <span class="saved" id="contentSaved"></span>
+        </div>
+        <div class="msg" id="contentMsg"></div>
+      </div>
+    </div>
+
+    <!-- ============ skills ============ -->
+    <div class="panel" id="panel-skills" hidden>
+      <div class="card">
+        <h2 id="skillFormTitle">مهارة جديدة</h2>
+        <form id="skillForm">
+          <div class="grid">
+            <div class="field">
+              <label for="sk_name">اسم المهارة <span class="hint">(مطلوب — بيتكتب إنجليزي زي HTML)</span></label>
+              <input id="sk_name" type="text" dir="ltr" required maxlength="60">
+            </div>
+            <div class="field">
+              <label for="sk_cert">رقم الشهادة <span class="hint">(اختياري)</span></label>
+              <input id="sk_cert" type="text" dir="ltr" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="sk_desc_ar">وصفها بالعربي</label>
+              <textarea id="sk_desc_ar" maxlength="200"></textarea>
+            </div>
+            <div class="field">
+              <label for="sk_desc_en">وصفها بالإنجليزي</label>
+              <textarea id="sk_desc_en" dir="ltr" maxlength="200"></textarea>
+            </div>
+          </div>
+          <div class="row">
+            <button id="skillSaveBtn" type="submit">حفظ المهارة</button>
+            <button class="ghost" type="button" id="skillResetBtn" hidden>إلغاء التعديل</button>
+          </div>
+          <div class="msg" id="skillMsg"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2>المهارات على الموقع</h2>
+        <p class="muted" id="skillsMuted">لسه مفيش مهارات في قاعدة البيانات.</p>
+        <table id="skillsTable" hidden>
+          <thead><tr><th>#</th><th>المهارة</th><th>الشهادة</th><th>الترتيب</th><th></th></tr></thead>
+          <tbody id="skillsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- ============ certificates ============ -->
+    <div class="panel" id="panel-certs" hidden>
+      <div class="card">
+        <h2 id="certFormTitle">شهادة جديدة</h2>
+        <form id="certForm">
+          <div class="grid">
+            <div class="field">
+              <label for="ct_title">اسم الشهادة <span class="hint">(مطلوب — زي Master HTML)</span></label>
+              <input id="ct_title" type="text" dir="ltr" required maxlength="120">
+            </div>
+            <div class="field">
+              <label for="ct_number">رقم الشهادة</label>
+              <input id="ct_number" type="text" dir="ltr" maxlength="60">
+            </div>
+            <div class="field">
+              <label for="ct_meta_ar">الجهة والتاريخ بالعربي</label>
+              <input id="ct_meta_ar" type="text" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="ct_meta_en">الجهة والتاريخ بالإنجليزي</label>
+              <input id="ct_meta_en" type="text" dir="ltr" maxlength="120">
+            </div>
+            <div class="field">
+              <label for="ct_verify">لينك التحقق</label>
+              <input id="ct_verify" type="text" dir="ltr" maxlength="200">
+            </div>
+            <div class="field">
+              <label for="ct_pdf">ملف الشهادة (PDF) <span class="hint">حتى 10 ميجا</span></label>
+              <div class="file-row">
+                <input id="ct_pdf" type="file" accept="application/pdf">
+                <span class="hint" id="ctPdfState">مفيش ملف</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="ct_thumb">صورة الشهادة <span class="hint">(jpg / png — أقل من 5 ميجا)</span></label>
+              <div class="file-row">
+                <input id="ct_thumb" type="file" accept="image/jpeg,image/png,image/webp">
+                <span class="hint" id="ctThumbState">مفيش صورة</span>
+              </div>
+            </div>
+            <div class="field">
+              <label for="ct_order">الترتيب <span class="hint">(الأصغر يظهر الأول)</span></label>
+              <input id="ct_order" type="number" value="0" step="1">
+            </div>
+          </div>
+          <div class="row">
+            <button id="certSaveBtn" type="submit">حفظ الشهادة</button>
+            <button class="ghost" type="button" id="certResetBtn" hidden>إلغاء التعديل</button>
+          </div>
+          <div class="msg" id="certMsg"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2>الشهادات على الموقع</h2>
+        <p class="muted" id="certsMuted">لسه مفيش شهادات في قاعدة البيانات.</p>
+        <table id="certsTable" hidden>
+          <thead><tr><th>الصورة</th><th>الشهادة</th><th>الرقم</th><th>الترتيب</th><th></th></tr></thead>
+          <tbody id="certsBody"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- ============ account ============ -->
+    <div class="panel" id="panel-account" hidden>
+      <div class="card">
+        <h2>تغيير الباسورد</h2>
+        <p class="muted">اكتب الباسورد الجديد مرتين. الباسورد مش بيتبعت في أي رسالة، ومش بيتسجل في أي مكان.</p>
+        <form id="pwForm">
+          <div class="grid">
+            <div class="field">
+              <label for="pw1">الباسورد الجديد <span class="hint">(8 حروف على الأقل)</span></label>
+              <input id="pw1" type="password" autocomplete="new-password" dir="ltr" required>
+            </div>
+            <div class="field">
+              <label for="pw2">تأكيد الباسورد الجديد</label>
+              <input id="pw2" type="password" autocomplete="new-password" dir="ltr" required>
+            </div>
+          </div>
+          <div class="row"><button id="pwBtn" type="submit">حفظ الباسورد</button></div>
+          <div class="msg" id="pwMsg"></div>
+        </form>
+      </div>
     </div>
   </section>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../assets/supabase-config.js"></script>
-<script>
-(function () {
-  var cfg = window.SUPABASE_CONFIG;
-  var $ = function (id) { return document.getElementById(id); };
-  var loginCard = $('loginCard'), appCard = $('appCard'), signOutBtn = $('signOutBtn');
-  var loginMsg = $('loginMsg'), formMsg = $('formMsg');
-  var listBody = $('listBody'), listTable = $('listTable'), listMuted = $('listMuted');
-  var state = { id: null, thumb: null, video: null, rows: [] };
-
-  if (!cfg || !window.supabase) {
-    loginMsg.className = 'msg err';
-    loginMsg.textContent = 'مش قادر أحمّل مكتبة قاعدة البيانات. اتأكد من النت وحدّث الصفحة.';
-    return;
-  }
-  var sb = window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
-
-  function show(el, kind, text) { el.className = 'msg ' + kind; el.textContent = text; }
-  function clear(el) { el.className = 'msg'; el.textContent = ''; }
-  function busy(btn, on, label) { btn.disabled = on; if (label) btn.textContent = on ? label : btn.dataset.label || btn.textContent; }
-  function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
-  }
-
-  /* ---------- auth ---------- */
-  $('loginForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    clear(loginMsg);
-    var btn = $('loginBtn'); btn.disabled = true; btn.textContent = 'بيدخل…';
-    sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value })
-      .then(function (res) {
-        if (res.error) throw res.error;
-        $('password').value = '';
-        enterApp(res.data.session);
-      })
-      .catch(function (err) {
-        show(loginMsg, 'err', err && err.message === 'Invalid login credentials'
-          ? 'الإيميل أو الباسورد غلط.'
-          : ('مشكلة في الدخول: ' + (err && err.message ? err.message : 'حاول تاني')));
-      })
-      .then(function () { btn.disabled = false; btn.textContent = 'دخول'; });
-  });
-
-  signOutBtn.addEventListener('click', function () {
-    sb.auth.signOut().then(function () { location.reload(); });
-  });
-
-  function enterApp(session) {
-    if (!session) { loginCard.hidden = false; appCard.hidden = true; signOutBtn.hidden = true; return; }
-    loginCard.hidden = true; appCard.hidden = false; signOutBtn.hidden = false;
-    loadList();
-  }
-
-  sb.auth.getSession().then(function (res) {
-    enterApp(res && res.data ? res.data.session : null);
-  });
-
-  /* ---------- form helpers ---------- */
-  var vt = $('video_type');
-  function syncVideoFields() {
-    var v = vt.value;
-    $('videoUrlField').hidden = (v === 'file' || v === 'none');
-    $('videoFileField').hidden = (v !== 'file');
-    $('video_url').placeholder = v === 'vimeo' ? 'https://vimeo.com/...' : 'https://youtu.be/...';
-  }
-  vt.addEventListener('change', syncVideoFields);
-  syncVideoFields();
-
-  $('thumb').addEventListener('change', function () {
-    var f = this.files && this.files[0];
-    $('thumbState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش صورة';
-  });
-  $('thumbClear').addEventListener('click', function () {
-    state.thumb = null;
-    $('thumb').value = '';
-    $('thumbState').textContent = 'مفيش صورة (هتتشال لو كانت موجودة)';
-    $('thumbClear').hidden = true;
-  });
-  $('video_file').addEventListener('change', function () {
-    var f = this.files && this.files[0];
-    $('videoState').textContent = f ? (f.name + ' — ' + (f.size / 1048576).toFixed(1) + ' ميجا') : 'مفيش ملف';
-  });
-
-  function resetForm() {
-    state.id = null; state.thumb = null; state.video = null;
-    $('projForm').reset();
-    vt.value = 'youtube'; syncVideoFields();
-    $('published').checked = true;
-    $('sort_order').value = 0;
-    $('thumbState').textContent = 'مفيش صورة';
-    $('videoState').textContent = 'مفيش ملف';
-    $('thumbClear').hidden = true;
-    $('formTitle').textContent = 'مشروع جديد';
-    $('saveBtn').textContent = 'حفظ المشروع';
-    $('resetBtn').hidden = true;
-    clear(formMsg);
-  }
-  $('resetBtn').addEventListener('click', resetForm);
-
-  /* ---------- upload ---------- */
-  function upload(file, prefix) {
-    var ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
-    var path = prefix + '/' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8) + '.' + ext;
-    return sb.storage.from(cfg.bucket).upload(path, file, { contentType: file.type || undefined, upsert: false })
-      .then(function (res) {
-        if (res.error) throw res.error;
-        return sb.storage.from(cfg.bucket).getPublicUrl(path).data.publicUrl;
-      });
-  }
-
-  /* ---------- save ---------- */
-  $('projForm').addEventListener('submit', function (e) {
-    e.preventDefault();
-    clear(formMsg);
-    var btn = $('saveBtn');
-    var titleAr = $('title_ar').value.trim();
-    if (!titleAr) { show(formMsg, 'err', 'اسم المشروع بالعربي مطلوب.'); return; }
-
-    var thumbFile = $('thumb').files && $('thumb').files[0];
-    var videoFile = $('video_file').files && $('video_file').files[0];
-    if (thumbFile && thumbFile.size > 5 * 1048576) { show(formMsg, 'err', 'الصورة أكبر من 5 ميجا.'); return; }
-    if (vt.value === 'file' && videoFile && videoFile.size > 25 * 1048576) { show(formMsg, 'err', 'الفيديو أكبر من 25 ميجا. ارفعه على يوتيوب Unlisted وحط اللينك.'); return; }
-    if (vt.value === 'file' && !videoFile && !(state.video && state.video.type === 'file')) { show(formMsg, 'err', 'اختار ملف الفيديو أو بدّل النوع لـ لينك يوتيوب.'); return; }
-    if ((vt.value === 'youtube' || vt.value === 'vimeo') && !$('video_url').value.trim() && !(state.video && state.video.type === vt.value)) {
-      show(formMsg, 'err', 'حط لينك الفيديو.'); return;
-    }
-
-    btn.disabled = true; var oldLabel = btn.textContent; btn.textContent = 'بيحفظ…';
-
-    var thumbUrl = state.thumb && state.thumb.url ? state.thumb.url : null;
-    var thumbJob = thumbFile ? upload(thumbFile, 'thumbs') : Promise.resolve(thumbUrl);
-
-    thumbJob.then(function (url) {
-      thumbUrl = url;
-      if (vt.value !== 'file') return null;
-      if (!videoFile) return state.video ? state.video.url : null;
-      return upload(videoFile, 'videos');
-    }).then(function (videoUrl) {
-      var row = {
-        title_ar: titleAr,
-        title_en: $('title_en').value.trim() || null,
-        desc_ar: $('desc_ar').value.trim() || null,
-        desc_en: $('desc_en').value.trim() || null,
-        thumb_url: thumbUrl,
-        video_type: vt.value === 'none' ? null : vt.value,
-        video_url: vt.value === 'none' ? null : (vt.value === 'file' ? (videoUrl || null) : $('video_url').value.trim() || null),
-        live_url: $('live_url').value.trim() || null,
-        sort_order: parseInt($('sort_order').value, 10) || 0,
-        published: $('published').checked
-      };
-      var q = state.id
-        ? sb.from('projects').update(row).eq('id', state.id).select()
-        : sb.from('projects').insert(row).select();
-      return q.then(function (res) {
-        if (res.error) throw res.error;
-        return res.data;
-      });
-    }).then(function () {
-      var wasEdit = !!state.id;
-      resetForm();
-      show(formMsg, 'ok', wasEdit ? 'اتعدّل. الموقع هيتحدّث في ثانية.' : 'اتضاف. افتح الموقع هتلاقيه في قسم الأعمال.');
-      loadList();
-    }).catch(function (err) {
-      show(formMsg, 'err', 'مشكلة في الحفظ: ' + (err && (err.message || err.error_description) ? (err.message || err.error_description) : 'حاول تاني'));
-    }).then(function () {
-      btn.disabled = false; btn.textContent = oldLabel;
-    });
-  });
-
-  /* ---------- list ---------- */
-  function loadList() {
-    sb.from('projects').select('*').order('sort_order', { ascending: true }).order('created_at', { ascending: false })
-      .then(function (res) {
-        if (res.error) { listMuted.hidden = false; listMuted.textContent = 'مشكلة في تحميل القائمة: ' + res.error.message; return; }
-        state.rows = res.data || [];
-        render();
-      });
-  }
-
-  function render() {
-    listBody.innerHTML = '';
-    if (!state.rows.length) { listTable.hidden = true; listMuted.hidden = false; listMuted.textContent = 'لسه مفيش مشاريع.'; return; }
-    listMuted.hidden = true; listTable.hidden = false;
-    state.rows.forEach(function (p) {
-      var tr = document.createElement('tr');
-      var videoLabel = p.video_type === 'file' ? 'ملف مرفوع' : (p.video_type || '—');
-      tr.innerHTML =
-        '<td>' + (p.thumb_url ? '<img class="thumb" src="' + esc(p.thumb_url) + '" alt="">' : '<span class="thumb"></span>') + '</td>' +
-        '<td><strong>' + esc(p.title_ar || p.title_en) + '</strong><br><span class="hint" dir="ltr">' + esc(p.title_en || '') + '</span></td>' +
-        '<td><span class="hint">' + esc(videoLabel) + '</span></td>' +
-        '<td>' + (p.published ? '<span class="badge">ظاهر</span>' : '<span class="badge off">مخفي</span>') + '</td>' +
-        '<td><div class="mini"><button class="ghost" type="button" data-edit="' + p.id + '">تعديل</button>' +
-        '<button class="danger" type="button" data-del="' + p.id + '">حذف</button></div></td>';
-      listBody.appendChild(tr);
-    });
-    Array.prototype.forEach.call(listBody.querySelectorAll('[data-edit]'), function (b) {
-      b.addEventListener('click', function () { startEdit(b.getAttribute('data-edit')); });
-    });
-    Array.prototype.forEach.call(listBody.querySelectorAll('[data-del]'), function (b) {
-      b.addEventListener('click', function () { remove(b.getAttribute('data-del')); });
-    });
-  }
-
-  function startEdit(id) {
-    var p = state.rows.filter(function (r) { return r.id === id; })[0];
-    if (!p) return;
-    state.id = p.id;
-    state.thumb = p.thumb_url ? { url: p.thumb_url } : null;
-    state.video = p.video_type ? { type: p.video_type, url: p.video_url } : null;
-    $('title_ar').value = p.title_ar || '';
-    $('title_en').value = p.title_en || '';
-    $('desc_ar').value = p.desc_ar || '';
-    $('desc_en').value = p.desc_en || '';
-    $('live_url').value = p.live_url || '';
-    $('sort_order').value = p.sort_order || 0;
-    $('published').checked = !!p.published;
-    vt.value = p.video_type || 'none'; syncVideoFields();
-    $('video_url').value = (p.video_type === 'youtube' || p.video_type === 'vimeo') ? (p.video_url || '') : '';
-    $('video_file').value = '';
-    $('videoState').textContent = p.video_type === 'file' ? 'فيه فيديو مرفوع' : 'مفيش ملف';
-    $('thumbState').textContent = p.thumb_url ? 'فيه صورة' : 'مفيش صورة';
-    $('thumbClear').hidden = !p.thumb_url;
-    $('formTitle').textContent = 'تعديل: ' + (p.title_ar || p.title_en || '');
-    $('saveBtn').textContent = 'حفظ التعديل';
-    $('resetBtn').hidden = false;
-    clear(formMsg);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }
-
-  function remove(id) {
-    var p = state.rows.filter(function (r) { return r.id === id; })[0];
-    if (!confirm('تحذف «' + ((p && (p.title_ar || p.title_en)) || 'المشروع') + '»؟')) return;
-    sb.from('projects').delete().eq('id', id).then(function (res) {
-      if (res.error) { show(formMsg, 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
-      show(formMsg, 'ok', 'اتحذف.');
-      if (state.id === id) resetForm();
-      loadList();
-    });
-  }
-})();
-</script>
+<script src="../assets/admin.js"></script>
 </body>
 </html>
