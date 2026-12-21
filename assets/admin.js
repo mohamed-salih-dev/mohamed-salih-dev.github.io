@@ -1084,6 +1084,111 @@
     });
   }
 
+  /* ================= Zohary updates ================= */
+  var zups = [];
+  var zupId = null;
+
+  function loadZups() {
+    return sb.from('zohary_updates').select('*').order('version_code', { ascending: false }).then(function (res) {
+      if (res.error) { show($('zupsMsg'), 'err', 'مشكلة في تحميل التحديثات: ' + res.error.message); return; }
+      zups = res.data || [];
+      renderZups();
+    });
+  }
+
+  function renderZups() {
+    var body = $('zupsBody');
+    if (!body) return;
+    body.innerHTML = '';
+    if ($('zupsMuted')) $('zupsMuted').hidden = zups.length > 0;
+    if ($('zupsTable')) $('zupsTable').hidden = zups.length === 0;
+    zups.forEach(function (u) {
+      var tr = document.createElement('tr');
+      [ (u.version_name || '') + ' (' + u.version_code + ')', u.title || '', u.download_url || '', u.active ? 'ظاهر' : 'موقوف' ].forEach(function (v) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      var td = document.createElement('td');
+      var edit = document.createElement('button');
+      edit.type = 'button'; edit.className = 'ghost'; edit.textContent = 'تعديل';
+      edit.addEventListener('click', function () { fillZup(u); });
+      var toggle = document.createElement('button');
+      toggle.type = 'button'; toggle.className = 'ghost'; toggle.textContent = u.active ? 'إيقاف' : 'تفعيل';
+      toggle.addEventListener('click', function () {
+        sb.from('zohary_updates').update({ active: !u.active }).eq('id', u.id).then(function (res) {
+          if (res.error) { show($('zupsMsg'), 'err', 'مشكلة: ' + res.error.message); return; }
+          show($('zupsMsg'), 'ok', u.active ? 'اتوقف.' : 'اتفعّل.');
+          loadZups();
+        });
+      });
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'ghost'; del.textContent = 'حذف';
+      del.addEventListener('click', function () {
+        if (!confirm('حذف تحديث ' + (u.version_name || '') + '؟')) return;
+        sb.from('zohary_updates').delete().eq('id', u.id).then(function (res) {
+          if (res.error) { show($('zupsMsg'), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+          show($('zupsMsg'), 'ok', 'اتحذف.');
+          loadZups();
+        });
+      });
+      td.appendChild(edit); td.appendChild(toggle); td.appendChild(del); tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  }
+
+  function fillZup(u) {
+    zupId = u.id;
+    $('zup_code').value = u.version_code || '';
+    $('zup_name').value = u.version_name || '';
+    $('zup_title').value = u.title || '';
+    $('zup_notes').value = u.notes || '';
+    $('zup_url').value = u.download_url || '';
+    $('zup_active').checked = !!u.active;
+    $('zupFormTitle').textContent = 'تعديل التحديث';
+    $('zupReset').hidden = false;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetZup() {
+    zupId = null;
+    $('zupForm').reset();
+    $('zup_active').checked = true;
+    $('zupFormTitle').textContent = 'نشر تحديث جديد';
+    $('zupReset').hidden = true;
+  }
+
+  if ($('zupForm')) {
+    $('zupForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var row = {
+        version_code: parseInt($('zup_code').value, 10) || 0,
+        version_name: $('zup_name').value.trim(),
+        title: $('zup_title').value.trim(),
+        notes: $('zup_notes').value.trim(),
+        download_url: $('zup_url').value.trim(),
+        active: $('zup_active').checked
+      };
+      if (!row.version_code || !row.version_name || !row.download_url) {
+        show($('zupsMsg'), 'err', 'رقم الإصدار والاسم واللينك مطلوبين.'); return;
+      }
+      var btn = $('zupSave');
+      btn.disabled = true; btn.textContent = 'بيحفظ…';
+      (zupId
+        ? sb.from('zohary_updates').update(row).eq('id', zupId)
+        : sb.from('zohary_updates').insert(row)
+      ).then(function (res) {
+        if (res.error) { show($('zupsMsg'), 'err', 'مشكلة في الحفظ: ' + res.error.message); return; }
+        show($('zupsMsg'), 'ok', 'اتحفظ.');
+        resetZup();
+        loadZups();
+      }).then(function () {
+        btn.disabled = false; btn.textContent = 'نشر التحديث';
+      });
+    });
+    $('zupReset').addEventListener('click', resetZup);
+  }
+
   /* ================= boot ================= */
   function loadContent() {
     return sb.from('site_content').select('*').then(function (res) {
@@ -1101,5 +1206,6 @@
     loadCerts();
     loadItems();
     loadZads();
+    loadZups();
   }
 })();
