@@ -119,6 +119,7 @@
       <button class="tab" type="button" data-tab="skills">المهارات</button>
       <button class="tab" type="button" data-tab="certs">الشهادات</button>
       <button class="tab" type="button" data-tab="items">عناصر إضافية</button>
+      <button class="tab" type="button" data-tab="zads">متصفح Zohary</button>
       <button class="tab" type="button" data-tab="account">الحساب</button>
     </nav>
 
@@ -337,6 +338,65 @@
         <div id="itemsHost"></div>
       </div>
     </div>
+    <!-- ============ zohary browser ads ============ -->
+    <div class="panel" id="panel-zads" hidden>
+      <div class="card">
+        <h2 id="zadFormTitle">إعلان جديد في متصفح Zohary</h2>
+        <p class="muted">الإعلانات دي بتظهر جوه تطبيق Zohary في الرئيسية وصف «أخبار». التطبيق بيسحبها من نفس قاعدة البيانات، والإعلان الموقوف مش بيظهر.</p>
+        <form id="zadForm">
+          <div class="grid">
+            <div class="field">
+              <label for="zad_title">العنوان <span class="hint">(مطلوب)</span></label>
+              <input id="zad_title" type="text" required>
+            </div>
+            <div class="field">
+              <label for="zad_link">اللينك <span class="hint">(مطلوب — https://...)</span></label>
+              <input id="zad_link" type="url" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="zad_body">الوصف القصير</label>
+            <input id="zad_body" type="text">
+          </div>
+          <div class="grid">
+            <div class="field">
+              <label for="zad_image">رابط الصورة <span class="hint">(اختياري)</span></label>
+              <input id="zad_image" type="url">
+            </div>
+            <div class="field">
+              <label for="zad_order">الترتيب</label>
+              <input id="zad_order" type="number" value="1" min="0">
+            </div>
+          </div>
+          <div class="field">
+            <label><input id="zad_active" type="checkbox" checked> مفعّل (يظهر في التطبيق)</label>
+          </div>
+          <div class="card" style="margin-block:1rem; background:#f7f5ff">
+            <h3 style="margin-block-start:0">معاينة الكارت</h3>
+            <div style="border:1px solid var(--line); border-radius:18px; padding:.9rem; background:#fff; max-inline-size:320px">
+              <strong id="prevTitle" style="display:block">عنوان الإعلان</strong>
+              <span class="muted" id="prevBody" style="display:block; font-size:.85rem">الوصف القصير</span>
+              <span style="display:inline-block; margin-block-start:.6rem; color:var(--accent); font-size:.82rem; font-weight:600">اعرف أكثر ›</span>
+            </div>
+          </div>
+          <div class="row">
+            <button id="zadSave" type="submit">حفظ الإعلان</button>
+            <button class="ghost" type="button" id="zadReset" hidden>إلغاء التعديل</button>
+          </div>
+          <div class="msg" id="zadsMsg"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2>إعلانات التطبيق</h2>
+        <p class="muted" id="zadsMuted">لسه مفيش إعلانات.</p>
+        <table id="zadsTable" hidden>
+          <thead><tr><th>العنوان</th><th>اللينك</th><th>الترتيب</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="zadsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- ============ account ============ -->
     <div class="panel" id="panel-account" hidden>
       <div class="card">
