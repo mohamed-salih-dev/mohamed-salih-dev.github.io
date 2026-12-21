@@ -400,6 +400,52 @@
           <tbody id="zadsBody"></tbody>
         </table>
       </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2 id="zupFormTitle">نشر تحديث جديد</h2>
+        <p class="muted">الشريط اللي بيظهر أعلى التطبيق. لما رقم الإصدار (version_code) يبقى أكبر من النسخة المتركّبة، التطبيق بيعرض «تحديث جديد»، والضغط عليه بيفتح الملاحظات وزر التحميل. مفيش تحديث مفعّل = مفيش شريط.</p>
+        <form id="zupForm">
+          <div class="grid">
+            <div class="field">
+              <label for="zup_code">رقم الإصدار version_code <span class="hint">(مطلوب — ٣٠ مثلاً)</span></label>
+              <input id="zup_code" type="number" min="1" required>
+            </div>
+            <div class="field">
+              <label for="zup_name">اسم الإصدار <span class="hint">(2.5.3)</span></label>
+              <input id="zup_name" type="text" required>
+            </div>
+          </div>
+          <div class="field">
+            <label for="zup_title">العنوان</label>
+            <input id="zup_title" type="text" placeholder="تحديث جديد">
+          </div>
+          <div class="field">
+            <label for="zup_notes">ملاحظات الإصدار</label>
+            <textarea id="zup_notes" rows="4" placeholder="اللي اتغيّر في النسخة دي"></textarea>
+          </div>
+          <div class="field">
+            <label for="zup_url">لينك التحميل APK <span class="hint">(مطلوب — https://...)</span></label>
+            <input id="zup_url" type="url" required>
+          </div>
+          <div class="field">
+            <label><input id="zup_active" type="checkbox" checked> مفعّل (يظهر في التطبيق)</label>
+          </div>
+          <div class="row">
+            <button id="zupSave" type="submit">نشر التحديث</button>
+            <button class="ghost" type="button" id="zupReset" hidden>إلغاء التعديل</button>
+          </div>
+          <div class="msg" id="zupsMsg"></div>
+        </form>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
+        <h2>التحديثات</h2>
+        <p class="muted" id="zupsMuted">لسه مفيش تحديثات.</p>
+        <table id="zupsTable" hidden>
+          <thead><tr><th>الإصدار</th><th>العنوان</th><th>اللينك</th><th>الحالة</th><th></th></tr></thead>
+          <tbody id="zupsBody"></tbody>
+        </table>
+      </div>
     </div>
 
     <!-- ============ account ============ -->
