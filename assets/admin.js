@@ -901,6 +901,109 @@
     });
   });
 
+
+  /* ================= Zohary browser ads ================= */
+  var zads = [];
+  var zadId = null;
+
+  function zadsPreview() {
+    var t = $('prevTitle'), b = $('prevBody');
+    if (t) t.textContent = ($('zad_title').value || 'عنوان الإعلان');
+    if (b) b.textContent = ($('zad_body').value || 'الوصف القصير');
+  }
+
+  function loadZads() {
+    return sb.from('zohary_ads').select('*').order('sort_order', { ascending: true }).then(function (res) {
+      if (res.error) { show($('zadsMsg'), 'err', 'مشكلة في تحميل إعلانات التطبيق: ' + res.error.message); return; }
+      zads = res.data || [];
+      renderZads();
+    });
+  }
+
+  function renderZads() {
+    var body = $('zadsBody');
+    if (!body) return;
+    body.innerHTML = '';
+    if ($('zadsMuted')) $('zadsMuted').hidden = zads.length > 0;
+    if ($('zadsTable')) $('zadsTable').hidden = zads.length === 0;
+    zads.forEach(function (a) {
+      var tr = document.createElement('tr');
+      [a.title || '', a.link_url || '', String(a.sort_order || 0), a.active ? 'ظاهر' : 'موقوف'].forEach(function (v) {
+        var td = document.createElement('td');
+        td.textContent = v;
+        tr.appendChild(td);
+      });
+      var td = document.createElement('td');
+      var edit = document.createElement('button');
+      edit.type = 'button'; edit.className = 'ghost'; edit.textContent = 'تعديل';
+      edit.addEventListener('click', function () { fillZad(a); });
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'ghost'; del.textContent = 'حذف';
+      del.addEventListener('click', function () {
+        if (!confirm('حذف الإعلان «' + (a.title || '') + '»؟')) return;
+        sb.from('zohary_ads').delete().eq('id', a.id).then(function (res) {
+          if (res.error) { show($('zadsMsg'), 'err', 'مشكلة في الحذف: ' + res.error.message); return; }
+          show($('zadsMsg'), 'ok', 'اتحذف.');
+          loadZads();
+        });
+      });
+      td.appendChild(edit); td.appendChild(del); tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  }
+
+  function fillZad(a) {
+    zadId = a.id;
+    $('zad_title').value = a.title || '';
+    $('zad_body').value = a.body || '';
+    $('zad_link').value = a.link_url || '';
+    $('zad_image').value = a.image_url || '';
+    $('zad_order').value = a.sort_order || 0;
+    $('zad_active').checked = !!a.active;
+    $('zadFormTitle').textContent = 'تعديل الإعلان';
+    $('zadReset').hidden = false;
+    zadsPreview();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function resetZad() {
+    zadId = null;
+    $('zadForm').reset();
+    $('zad_order').value = 1;
+    $('zad_active').checked = true;
+    $('zadFormTitle').textContent = 'إعلان جديد في متصفح Zohary';
+    $('zadReset').hidden = true;
+    zadsPreview();
+  }
+
+  if ($('zadForm')) {
+    $('zadForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var row = {
+        title: $('zad_title').value.trim(),
+        body: $('zad_body').value.trim(),
+        link_url: $('zad_link').value.trim(),
+        image_url: $('zad_image').value.trim(),
+        sort_order: parseInt($('zad_order').value, 10) || 0,
+        active: $('zad_active').checked
+      };
+      if (!row.title || !row.link_url) { show($('zadsMsg'), 'err', 'العنوان واللينك مطلوبين.'); return; }
+      var job = zadId
+        ? sb.from('zohary_ads').update(row).eq('id', zadId)
+        : sb.from('zohary_ads').insert(row);
+      job.then(function (res) {
+        if (res.error) { show($('zadsMsg'), 'err', 'مشكلة في الحفظ: ' + res.error.message); return; }
+        show($('zadsMsg'), 'ok', 'اتحفظ.');
+        resetZad();
+        loadZads();
+      });
+    });
+    $('zadReset').addEventListener('click', resetZad);
+    ['zad_title', 'zad_body'].forEach(function (id) {
+      var el = $(id); if (el) el.addEventListener('input', zadsPreview);
+    });
+  }
+
   /* ================= boot ================= */
   function loadContent() {
     return sb.from('site_content').select('*').then(function (res) {
@@ -917,5 +1020,6 @@
     loadSkills();
     loadCerts();
     loadItems();
+    loadZads();
   }
 })();
