@@ -360,8 +360,13 @@
           </div>
           <div class="grid">
             <div class="field">
-              <label for="zad_image">رابط الصورة <span class="hint">(اختياري)</span></label>
-              <input id="zad_image" type="url">
+              <label for="zad_file">صورة الإعلان <span class="hint">(JPG / PNG / WebP — أقصى ٥ ميجا)</span></label>
+              <input id="zad_file" type="file" accept="image/jpeg,image/png,image/webp">
+              <input id="zad_image" type="hidden">
+              <div id="zad_previewWrap" hidden style="margin-block-start:.6rem">
+                <img id="zad_preview" alt="" style="max-inline-size:260px; border-radius:12px; display:block; border:1px solid var(--line)">
+                <button type="button" class="ghost" id="zad_removeImg" style="margin-block-start:.4rem">حذف الصورة</button>
+              </div>
             </div>
             <div class="field">
               <label for="zad_order">الترتيب</label>
