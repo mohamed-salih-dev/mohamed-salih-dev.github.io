@@ -50,11 +50,23 @@
   }
 
   /* ---------------- auth ---------------- */
+  /* الدخول باسم مستخدم: حط اليوزر والإيميل هنا وخلاص.
+     مادام username فاضي، الخانة بتشتغل بالإيميل زي ما هي بالظبط. */
+  var LOGIN_ALIAS = { username: '', email: '' };
+
+  function resolveEmail(input) {
+    var v = String(input || '').trim();
+    if (LOGIN_ALIAS.username && v.toLowerCase() === LOGIN_ALIAS.username.toLowerCase()) {
+      return LOGIN_ALIAS.email;
+    }
+    return v;
+  }
+
   $('loginForm').addEventListener('submit', function (e) {
     e.preventDefault();
     clear(loginMsg);
     var btn = $('loginBtn'); btn.disabled = true; btn.textContent = 'بيدخل…';
-    sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value })
+    sb.auth.signInWithPassword({ email: resolveEmail($('email').value), password: $('password').value })
       .then(function (res) {
         if (res.error) throw res.error;
         $('password').value = '';
@@ -905,6 +917,39 @@
   /* ================= Zohary browser ads ================= */
   var zads = [];
   var zadId = null;
+  var zadFile = null;
+
+  /* Downscale a photo before upload so a phone shot stays small. */
+  function shrinkImage(file, maxSide, quality) {
+    return new Promise(function (resolve) {
+      if (!/^image\//.test(file.type) || file.type === 'image/gif') { resolve(file); return; }
+      var img = new Image();
+      var url = URL.createObjectURL(file);
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          var scale = Math.min(1, maxSide / Math.max(w, h));
+          if (scale >= 1 && file.size < 900 * 1024) { URL.revokeObjectURL(url); resolve(file); return; }
+          var c = document.createElement('canvas');
+          c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            URL.revokeObjectURL(url);
+            if (!blob) { resolve(file); return; }
+            resolve(new File([blob], file.name.replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' }));
+          }, 'image/jpeg', quality || 0.85);
+        } catch (err) { URL.revokeObjectURL(url); resolve(file); }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  function zadSetPreview(url) {
+    var wrap = $('zad_previewWrap'), img = $('zad_preview');
+    if (!wrap || !img) return;
+    if (url) { img.src = url; wrap.hidden = false; } else { img.removeAttribute('src'); wrap.hidden = true; }
+  }
 
   function zadsPreview() {
     var t = $('prevTitle'), b = $('prevBody');
@@ -958,6 +1003,9 @@
     $('zad_body').value = a.body || '';
     $('zad_link').value = a.link_url || '';
     $('zad_image').value = a.image_url || '';
+    zadFile = null;
+    if ($('zad_file')) $('zad_file').value = '';
+    zadSetPreview(a.image_url || '');
     $('zad_order').value = a.sort_order || 0;
     $('zad_active').checked = !!a.active;
     $('zadFormTitle').textContent = 'تعديل الإعلان';
@@ -968,6 +1016,8 @@
 
   function resetZad() {
     zadId = null;
+    zadFile = null;
+    zadSetPreview('');
     $('zadForm').reset();
     $('zad_order').value = 1;
     $('zad_active').checked = true;
@@ -988,17 +1038,47 @@
         active: $('zad_active').checked
       };
       if (!row.title || !row.link_url) { show($('zadsMsg'), 'err', 'العنوان واللينك مطلوبين.'); return; }
-      var job = zadId
-        ? sb.from('zohary_ads').update(row).eq('id', zadId)
-        : sb.from('zohary_ads').insert(row);
-      job.then(function (res) {
+      var btn = $('zadSave');
+      btn.disabled = true; btn.textContent = 'بيحفظ…';
+      var uploadJob = zadFile
+        ? shrinkImage(zadFile, 1600, 0.85).then(function (f) { return upload(f, 'zads'); })
+        : Promise.resolve(row.image_url);
+      uploadJob.then(function (url) {
+        row.image_url = url || '';
+        return zadId
+          ? sb.from('zohary_ads').update(row).eq('id', zadId)
+          : sb.from('zohary_ads').insert(row);
+      }).then(function (res) {
         if (res.error) { show($('zadsMsg'), 'err', 'مشكلة في الحفظ: ' + res.error.message); return; }
         show($('zadsMsg'), 'ok', 'اتحفظ.');
         resetZad();
         loadZads();
+      }).catch(function (err) {
+        show($('zadsMsg'), 'err', 'مشكلة: ' + (err && err.message ? err.message : 'حاول تاني'));
+      }).then(function () {
+        btn.disabled = false; btn.textContent = 'حفظ الإعلان';
       });
     });
     $('zadReset').addEventListener('click', resetZad);
+    if ($('zad_file')) {
+      $('zad_file').addEventListener('change', function (e) {
+        var f = e.target.files && e.target.files[0];
+        if (!f) return;
+        if (!/^image\//.test(f.type)) { show($('zadsMsg'), 'err', 'لازم صورة (JPG أو PNG أو WebP).'); e.target.value = ''; return; }
+        if (f.size > 5 * 1024 * 1024) { show($('zadsMsg'), 'err', 'الصورة أكبر من ٥ ميجا — صغّرها وجرب تاني.'); e.target.value = ''; return; }
+        zadFile = f;
+        zadSetPreview(URL.createObjectURL(f));
+        show($('zadsMsg'), 'ok', 'الصورة اتاختارت — هتترفع مع الحفظ.');
+      });
+    }
+    if ($('zad_removeImg')) {
+      $('zad_removeImg').addEventListener('click', function () {
+        zadFile = null;
+        if ($('zad_file')) $('zad_file').value = '';
+        $('zad_image').value = '';
+        zadSetPreview('');
+      });
+    }
     ['zad_title', 'zad_body'].forEach(function (id) {
       var el = $(id); if (el) el.addEventListener('input', zadsPreview);
     });
