@@ -1086,7 +1086,7 @@
 
   /* ================= Zohary updates ================= */
   /* The versionCode of the newest build handed out. Bump it with every build. */
-  var ZOHARY_CURRENT_CODE = 43;
+  var ZOHARY_CURRENT_CODE = 45;
   var zups = [];
   var zupId = null;
 
