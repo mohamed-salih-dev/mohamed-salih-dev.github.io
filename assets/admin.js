@@ -1086,7 +1086,7 @@
 
   /* ================= Zohary updates ================= */
   /* The versionCode of the newest build handed out. Bump it with every build. */
-  var ZOHARY_CURRENT_CODE = 48;
+  var ZOHARY_CURRENT_CODE = 1;
   var zups = [];
   var zupId = null;
 
@@ -1237,6 +1237,48 @@
     $('zupReset').addEventListener('click', resetZup);
   }
 
+  /* ================= Zohary stop switch ================= */
+  var zcStop = false;
+
+  function loadControl() {
+    return sb.from('zohary_control').select('*').eq('id', 1).then(function (res) {
+      if (res.error) { show($('zctlMsg'), 'err', 'مشكلة في تحميل حالة التطبيق: ' + res.error.message); return; }
+      var row = (res.data && res.data[0]) || { stop: false, message: '' };
+      zcStop = !!row.stop;
+      if ($('zctl_stop')) $('zctl_stop').checked = zcStop;
+      if ($('zctl_msg')) $('zctl_msg').value = row.message || '';
+      renderControl();
+    });
+  }
+
+  function renderControl() {
+    var el = $('zctl_state');
+    if (!el) return;
+    el.textContent = zcStop ? 'التطبيق متوقف لكل الناس دلوقتي' : 'التطبيق شغال عادي';
+    el.style.color = zcStop ? '#c0392b' : '#1e8449';
+    var btn = $('zctl_apply');
+    if (btn) btn.textContent = zcStop ? 'تشغيل التطبيق تاني' : 'إيقاف التطبيق';
+  }
+
+  if ($('zctl_apply')) {
+    $('zctl_apply').addEventListener('click', function () {
+      var next = !zcStop;
+      var msg = ($('zctl_msg') && $('zctl_msg').value.trim()) || '';
+      if (next && !confirm('التطبيق هيتقفل على كل اللي مركّبه لحد ما ترجّعه. تحب تكمل؟')) return;
+      var btn = $('zctl_apply');
+      btn.disabled = true; btn.textContent = 'بيبعت…';
+      sb.from('zohary_control').update({ stop: next, message: msg, updated_at: new Date().toISOString() }).eq('id', 1)
+        .then(function (res) {
+          btn.disabled = false;
+          if (res.error) { show($('zctlMsg'), 'err', 'مشكلة: ' + res.error.message); return; }
+          zcStop = next;
+          if ($('zctl_stop')) $('zctl_stop').checked = next;
+          show($('zctlMsg'), 'ok', next ? 'التطبيق اتوقف.' : 'التطبيق رجع شغال.');
+          renderControl();
+        });
+    });
+  }
+
   /* ================= boot ================= */
   function loadContent() {
     return sb.from('site_content').select('*').then(function (res) {
@@ -1256,5 +1298,6 @@
     loadZads();
     loadZups();
     zupHint();
+    loadControl();
   }
 })();
