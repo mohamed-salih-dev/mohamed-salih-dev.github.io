@@ -1085,6 +1085,8 @@
   }
 
   /* ================= Zohary updates ================= */
+  /* The versionCode of the newest build handed out. Bump it with every build. */
+  var ZOHARY_CURRENT_CODE = 40;
   var zups = [];
   var zupId = null;
 
@@ -1150,10 +1152,20 @@
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function zupHint() {
+    var el = $('zup_hint');
+    if (!el) return;
+    el.textContent = 'آخر نسخة من التطبيق رقمها ' + ZOHARY_CURRENT_CODE + ' — لازم رقم أكبر عشان الشريط يظهر.';
+    var codeEl = $('zup_code');
+    if (codeEl) codeEl.min = String(ZOHARY_CURRENT_CODE + 1);
+  }
+
   function resetZup() {
     zupId = null;
     $('zupForm').reset();
+    if ($('zup_code')) $('zup_code').value = ZOHARY_CURRENT_CODE + 1;
     $('zup_active').checked = true;
+    zupHint();
     $('zupFormTitle').textContent = 'نشر تحديث جديد';
     $('zupReset').hidden = true;
   }
@@ -1171,6 +1183,10 @@
       };
       if (!row.version_code || !row.version_name || !row.download_url) {
         show($('zupsMsg'), 'err', 'رقم الإصدار والاسم واللينك مطلوبين.'); return;
+      }
+      if (row.version_code <= ZOHARY_CURRENT_CODE) {
+        show($('zupsMsg'), 'err', 'الرقم ده أقدم من آخر نسخة (' + ZOHARY_CURRENT_CODE + ') — التطبيق مش هيعرضه.');
+        if (!confirm('الرقم ' + row.version_code + ' أقدم من آخر نسخة منشورة (' + ZOHARY_CURRENT_CODE + ').\nالتطبيق مش هيعرض التحديث ده.\nتحب تنشره برضه؟')) return;
       }
       var btn = $('zupSave');
       btn.disabled = true; btn.textContent = 'بيحفظ…';
@@ -1207,5 +1223,6 @@
     loadItems();
     loadZads();
     loadZups();
+    zupHint();
   }
 })();
