@@ -1086,7 +1086,7 @@
 
   /* ================= Zohary updates ================= */
   /* The versionCode of the newest build handed out. Bump it with every build. */
-  var ZOHARY_CURRENT_CODE = 40;
+  var ZOHARY_CURRENT_CODE = 41;
   var zups = [];
   var zupId = null;
 
@@ -1120,6 +1120,11 @@
       toggle.type = 'button'; toggle.className = 'ghost'; toggle.textContent = u.active ? 'إيقاف' : 'تفعيل';
       toggle.addEventListener('click', function () {
         sb.from('zohary_updates').update({ active: !u.active }).eq('id', u.id).then(function (res) {
+          if (!res.error && !u.active) {
+            return sb.from('zohary_updates').update({ active: false }).neq('id', u.id).then(function () { return res; });
+          }
+          return res;
+        }).then(function (res) {
           if (res.error) { show($('zupsMsg'), 'err', 'مشكلة: ' + res.error.message); return; }
           show($('zupsMsg'), 'ok', u.active ? 'اتوقف.' : 'اتفعّل.');
           loadZups();
@@ -1209,10 +1214,18 @@
       }
       var btn = $('zupSave');
       btn.disabled = true; btn.textContent = 'بيحفظ…';
-      (zupId
+      var save = zupId
         ? sb.from('zohary_updates').update(row).eq('id', zupId)
-        : sb.from('zohary_updates').insert(row)
-      ).then(function (res) {
+        : sb.from('zohary_updates').insert(row);
+      save.then(function (res) {
+        // only the newest update may be active: switching this one on switches the rest off
+        if (!res.error && row.active) {
+          return sb.from('zohary_updates').update({ active: false })
+            .neq('version_code', row.version_code)
+            .then(function () { return res; });
+        }
+        return res;
+      }).then(function (res) {
         if (res.error) { show($('zupsMsg'), 'err', 'مشكلة في الحفظ: ' + res.error.message); return; }
         show($('zupsMsg'), 'ok', 'اتحفظ.');
         resetZup();
