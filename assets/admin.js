@@ -1162,6 +1162,7 @@
   function zupNewest() {
     var newest = ZOHARY_CURRENT_CODE;
     zups.forEach(function (u) {
+      if (!u.active) return;
       var c = parseInt(u.version_code, 10) || 0;
       if (c > newest) newest = c;
     });
@@ -1172,8 +1173,8 @@
     var el = $('zup_hint');
     if (!el) return;
     var newest = zupNewest();
-    el.textContent = 'آخر رقم معروف ' + newest + ' (نسخة التطبيق ' + ZOHARY_CURRENT_CODE +
-      ' + أي إصدار منشور) — لازم رقم أكبر من ' + newest + ' عشان الشريط يظهر.';
+    el.textContent = 'إصدار التطبيق الحالي ' + ZOHARY_CURRENT_CODE + ' — الإصدار الجاي ' + (newest + 1) +
+      '. أي رقم أكبر من ' + ZOHARY_CURRENT_CODE + ' بيقفل النسخ القديمة على شاشة تحديث إجباري.';
     var codeEl = $('zup_code');
     if (codeEl) {
       codeEl.min = String(newest + 1);
@@ -1209,8 +1210,8 @@
       }
       var newest = zupNewest();
       if (row.version_code <= newest) {
-        show($('zupsMsg'), 'err', 'الرقم ده أقدم من آخر نسخة منشورة (' + newest + ') — الشريط مش هيظهر.');
-        if (!confirm('الرقم ' + row.version_code + ' أقدم من آخر نسخة منشورة (' + newest + ').\nالشريط مش هيظهر في التطبيق.\nتحب تنشره برضه؟')) return;
+        show($('zupsMsg'), 'err', 'الرقم ده مش أكبر من آخر إصدار منشور (' + newest + ') — التطبيق مش هيعرض التحديث.');
+        if (!confirm('الرقم ' + row.version_code + ' مش أكبر من آخر إصدار منشور (' + newest + ').\nالتطبيق مش هيعرض التحديث ده.\nتحب تنشره برضه؟')) return;
       }
       var btn = $('zupSave');
       btn.disabled = true; btn.textContent = 'بيحفظ…';
