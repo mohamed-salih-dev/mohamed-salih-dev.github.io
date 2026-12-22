@@ -403,11 +403,11 @@
 
       <div class="card" style="margin-block-start:1.1rem">
         <h2 id="zupFormTitle">نشر تحديث جديد</h2>
-        <p class="muted">الشريط اللي بيظهر أعلى التطبيق. لما رقم الإصدار (version_code) يبقى أكبر من النسخة المتركّبة، التطبيق بيعرض «تحديث جديد»، والضغط عليه بيفتح الملاحظات وزر التحميل. مفيش تحديث مفعّل = مفيش شريط.</p>
+        <p class="muted">لما رقم الإصدار يبقى أكبر من إصدار التطبيق المتركّب، التطبيق بيقفل على شاشة «لازم تحدّث التطبيق» وفيها زر تحميل. مفيش تحديث مفعّل = التطبيق شغال عادي.</p>
         <form id="zupForm">
           <div class="grid">
             <div class="field">
-              <label for="zup_code">رقم الإصدار version_code <span class="hint">(مطلوب — ٣٠ مثلاً)</span></label>
+              <label for="zup_code">رقم الإصدار <span class="hint">(مطلوب — 2، 3، 4…)</span></label>
               <input id="zup_code" type="number" min="41" required>
               <p class="muted" id="zup_hint" style="margin-block-start:.35rem; font-size:.8rem"></p>
             </div>
