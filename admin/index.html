@@ -440,6 +440,20 @@
       </div>
 
       <div class="card" style="margin-block-start:1.1rem">
+        <h2>إيقاف التطبيق</h2>
+        <p class="muted">لما يكون موقوف، كل نسخة من التطبيق بتفتح على شاشة إيقاف ومحدش يقدر يستخدمه. لما ترجّعه، التطبيق بيرجع شغال عادي.</p>
+        <p id="zctl_state" style="font-weight:700; margin-block:.4rem">التطبيق شغال عادي</p>
+        <div class="field">
+          <label for="zctl_msg">رسالة تظهر للمستخدم <span class="hint">(اختياري)</span></label>
+          <input id="zctl_msg" type="text" placeholder="التطبيق متوقف مؤقتاً، جرّب تاني بعد شوية.">
+        </div>
+        <div class="row">
+          <button type="button" id="zctl_apply">إيقاف التطبيق</button>
+        </div>
+        <div class="msg" id="zctlMsg"></div>
+      </div>
+
+      <div class="card" style="margin-block-start:1.1rem">
         <h2>التحديثات</h2>
         <p class="muted" id="zupsMuted">لسه مفيش تحديثات.</p>
         <table id="zupsTable" hidden>
@@ -448,6 +462,9 @@
         </table>
       </div>
     </div>
+
+    <!-- ============ zohary stop switch ============ -->
+    <div class="panel" id="panel-zads2" hidden></div>
 
     <!-- ============ account ============ -->
     <div class="panel" id="panel-account" hidden>
