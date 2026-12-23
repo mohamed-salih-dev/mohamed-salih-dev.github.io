@@ -1280,6 +1280,97 @@
     });
   }
 
+  /* ================= Zohary release history ================= */
+  var zvers = [];
+  var zversBlocked = [];
+
+  function loadBlocked() {
+    return sb.from('zohary_control').select('id,message').eq('id', 2).then(function (res) {
+      var row = (res.data && res.data[0]) || null;
+      var raw = (row && row.message) ? row.message : '';
+      zversBlocked = raw.split(',').map(function (s) { return parseInt(s.trim(), 10); })
+        .filter(function (n) { return n > 0; });
+    });
+  }
+
+  function saveBlocked(list) {
+    return sb.from('zohary_control')
+      .update({ message: list.join(','), updated_at: new Date().toISOString() }).eq('id', 2);
+  }
+
+  function loadVersions() {
+    if (!$('zversBody')) return Promise.resolve();
+    return loadBlocked().then(function () {
+      return sb.from('zohary_updates').select('*').order('created_at', { ascending: false });
+    }).then(function (res) {
+      if (res.error) { show($('zversMsg'), 'err', 'مشكلة في تحميل الإصدارات: ' + res.error.message); return; }
+      zvers = res.data || [];
+      renderVersions();
+    });
+  }
+
+  function fmtDate(v) {
+    if (!v) return '';
+    var d = new Date(v);
+    if (isNaN(d.getTime())) return String(v).slice(0, 10);
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function renderVersions() {
+    var body = $('zversBody');
+    if (!body) return;
+    body.innerHTML = '';
+    if ($('zversMuted')) {
+      $('zversMuted').hidden = zvers.length > 0;
+      $('zversMuted').textContent = 'لسه مفيش إصدارات مسجلة.';
+    }
+    if ($('zversTable')) $('zversTable').hidden = zvers.length === 0;
+    zvers.forEach(function (v) {
+      var code = parseInt(v.version_code, 10) || 0;
+      var stopped = code > 0 && zversBlocked.indexOf(code) >= 0;
+      var tr = document.createElement('tr');
+      [ (v.version_name || '—'), code > 0 ? String(code) : '—', fmtDate(v.created_at || ''),
+        stopped ? 'موقوف' : 'شغال' ].forEach(function (t) {
+        var td = document.createElement('td');
+        td.textContent = t;
+        tr.appendChild(td);
+      });
+      var td = document.createElement('td');
+      var stop = document.createElement('button');
+      stop.type = 'button'; stop.className = 'ghost'; stop.textContent = stopped ? 'تشغيل' : 'إيقاف';
+      stop.addEventListener('click', function () {
+        if (code <= 0) {
+          show($('zversMsg'), 'err', 'النسخة دي قديمة وملهاش كود، مش هينفع تتوقف لوحدها.');
+          return;
+        }
+        if (!stopped && !confirm('النسخة ' + (v.version_name || code) + ' هتتقفل على كل اللي مركّبها. تحب تكمل؟')) return;
+        var list = zversBlocked.slice();
+        if (stopped) list = list.filter(function (n) { return n !== code; });
+        else if (list.indexOf(code) < 0) list.push(code);
+        saveBlocked(list).then(function (res) {
+          if (res.error) { show($('zversMsg'), 'err', 'مشكلة: ' + res.error.message); return; }
+          zversBlocked = list;
+          renderVersions();
+          show($('zversMsg'), 'ok', stopped ? 'النسخة رجعت شغالة.' : 'النسخة اتقفلت.');
+        });
+      });
+      var del = document.createElement('button');
+      del.type = 'button'; del.className = 'ghost'; del.textContent = 'حذف';
+      del.addEventListener('click', function () {
+        if (!confirm('حذف الإصدار ' + (v.version_name || code) + ' من السجل؟ مش هيظهر تاني في اللستة.')) return;
+        sb.from('zohary_updates').delete().eq('id', v.id).then(function (res) {
+          if (res.error) { show($('zversMsg'), 'err', 'مشكلة: ' + res.error.message); return; }
+          show($('zversMsg'), 'ok', 'اتحذف.');
+          loadVersions();
+        });
+      });
+      td.appendChild(stop);
+      td.appendChild(del);
+      tr.appendChild(td);
+      body.appendChild(tr);
+    });
+  }
+
   /* ================= boot ================= */
   function loadContent() {
     return sb.from('site_content').select('*').then(function (res) {
@@ -1299,6 +1390,7 @@
     loadZads();
     loadZups();
     zupHint();
+    loadVersions();
     loadControl();
   }
 })();
