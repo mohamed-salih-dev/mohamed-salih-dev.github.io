@@ -114,6 +114,24 @@
     </form>
   </section>
 
+  <!-- set a new password, after the reset mail -->
+  <section class="card" id="resetCard" hidden>
+    <h1>باسورد جديد</h1>
+    <p class="muted">دخلت من لينك الاستعادة. اكتب باسورد جديد مرتين، وبعدها تدخل بيه عادي.</p>
+    <form id="resetForm">
+      <div class="field">
+        <label for="newPass">الباسورد الجديد</label>
+        <input id="newPass" type="password" autocomplete="new-password" dir="ltr" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="newPass2">تأكيد الباسورد</label>
+        <input id="newPass2" type="password" autocomplete="new-password" dir="ltr" minlength="8" required>
+      </div>
+      <div class="row"><button id="resetBtn" type="submit">حفظ الباسورد</button></div>
+      <div class="msg" id="resetMsg"></div>
+    </form>
+  </section>
+
   <!-- app -->
   <section id="appCard" hidden>
     <nav class="tabs" id="tabs">
@@ -506,6 +524,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="../assets/supabase-config.js"></script>
-<script src="../assets/admin.js?v=4"></script>
+<script src="../assets/admin.js?v=5"></script>
 </body>
 </html>

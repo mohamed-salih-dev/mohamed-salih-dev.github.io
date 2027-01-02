@@ -110,7 +110,42 @@
     loadAll();
   }
 
+  // A recovery link from the reset mail lands here with type=recovery: set the new password first.
+  var resetCard = document.getElementById('resetCard');
+  var resetForm = document.getElementById('resetForm');
+  if (resetForm) {
+    resetForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var a = $('newPass').value, b = $('newPass2').value;
+      clear($('resetMsg'));
+      if (a.length < 8) { show($('resetMsg'), 'err', 'الباسورد لازم ٨ حروف على الأقل.'); return; }
+      if (a !== b) { show($('resetMsg'), 'err', 'الباسوردين مش زي بعض.'); return; }
+      var rb = $('resetBtn'); rb.disabled = true; rb.textContent = 'بيحفظ…';
+      sb.auth.updateUser({ password: a })
+        .then(function (res) {
+          if (res.error) throw res.error;
+          show($('resetMsg'), 'ok', 'الباسورد اتغير. هتدخل بيه دلوقتي.');
+          setTimeout(function () { location.href = location.origin + location.pathname; }, 1400);
+        })
+        .catch(function (err) {
+          show($('resetMsg'), 'err', 'مش قادر أحفظ الباسورد: ' + (err && err.message ? err.message : 'حاول تاني'));
+        })
+        .then(function () { rb.disabled = false; rb.textContent = 'حفظ الباسورد'; });
+    });
+  }
+
+  function inRecovery() {
+    return (location.hash || '').indexOf('type=recovery') !== -1;
+  }
+
   sb.auth.getSession().then(function (res) {
+    if (inRecovery() && resetCard) {
+      loginCard.hidden = true;
+      appCard.hidden = true;
+      signOutBtn.hidden = true;
+      resetCard.hidden = false;
+      return;
+    }
     enterApp(res && res.data ? res.data.session : null);
   });
 
