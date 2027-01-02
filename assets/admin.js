@@ -80,6 +80,26 @@
       .then(function () { btn.disabled = false; btn.textContent = 'دخول'; });
   });
 
+  // A forgotten password: Supabase sends him the reset mail, he sets a new one, then signs in here.
+  var forgotBtn = document.getElementById('forgotBtn');
+  if (forgotBtn) {
+    forgotBtn.addEventListener('click', function () {
+      var email = resolveEmail($('email').value);
+      clear(loginMsg);
+      if (!email) { show(loginMsg, 'err', 'اكتب إيميلك الأول.'); return; }
+      forgotBtn.disabled = true;
+      sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })
+        .then(function (res) {
+          if (res.error) throw res.error;
+          show(loginMsg, 'ok', 'بعتنا لك لينك على الإيميل تحدد منه باسورد جديد، وبعدها ادخل بيه.');
+        })
+        .catch(function (err) {
+          show(loginMsg, 'err', 'مش قادر أبعت اللينك: ' + (err && err.message ? err.message : 'حاول تاني'));
+        })
+        .then(function () { forgotBtn.disabled = false; });
+    });
+  }
+
   signOutBtn.addEventListener('click', function () {
     sb.auth.signOut().then(function () { location.reload(); });
   });
